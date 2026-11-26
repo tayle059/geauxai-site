@@ -12,7 +12,6 @@ export const SITE = {
 export const NAV = [
   { href: '/services', label: 'Services' },
   { href: '/examples', label: 'Examples' },
-  { href: '/pricing', label: 'Pricing' },
   { href: '/insights', label: 'Insights' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
@@ -26,7 +25,6 @@ export type Service = {
   detailTitle: string;
   detail: string;
   includes: string[];
-  price: string;
 };
 
 export const SERVICES: Service[] = [
@@ -38,7 +36,6 @@ export const SERVICES: Service[] = [
     detailTitle: 'Inside the workshop',
     detail: 'In a private 90-minute session, up to five people practice writing a prompt and checking its answer. Your team leaves with a reusable example from its own work.',
     includes: ['90 minutes, up to five people', 'One exercise built from your own work', 'A reusable prompt and review checklist'],
-    price: '$350 per team',
   },
   {
     id: 'review',
@@ -48,7 +45,6 @@ export const SERVICES: Service[] = [
     detailTitle: 'What the review covers',
     detail: "We review one team's current tools and a sample task together. You receive a one-page safe-use guide and a checklist staff can use before sharing AI-assisted work.",
     includes: ["A walk-through of one team's tools", 'A one-page safe-use guide', 'A checklist for AI-assisted work'],
-    price: '$500 per review',
   },
   {
     id: 'pilot',
@@ -58,7 +54,6 @@ export const SERVICES: Service[] = [
     detailTitle: 'What the pilot includes',
     detail: 'We set up one workflow, test sample cases, and walk staff through the result. You keep written instructions for running it and checking the output.',
     includes: ['Setup of one workflow in one tool', 'Testing on sample cases', 'A staff walkthrough and written handoff'],
-    price: 'From $1,200 per pilot',
   },
 ];
 
@@ -88,22 +83,28 @@ export const EXAMPLES: Example[] = [
   },
 ];
 
-export type Price = { id: string; name: string; scope: string; amount: string; unit: string };
+// What a visitor can ask about. Every engagement starts with a free consultation, and there are no set prices.
+export type Topic = { id: string; name: string };
 
-export const PRICES: Price[] = [
-  { id: 'intro', name: 'Introductory conversation', scope: '20 minutes to discuss one task and decide on a next step.', amount: 'Free', unit: 'per introduction' },
-  { id: 'workshop', name: 'Private team workshop', scope: '90 minutes for up to five people, with one tailored exercise.', amount: '$350', unit: 'per team' },
-  { id: 'review', name: 'Safe-use review', scope: "A review of one team's tools, a one-page staff guide, and a review checklist.", amount: '$500', unit: 'per review' },
-  { id: 'pilot', name: 'One-workflow pilot', scope: 'One task in one tool, with setup, testing, a staff walkthrough, and handoff instructions.', amount: 'From $1,200', unit: 'per pilot' },
+export const TOPICS: Topic[] = [
+  { id: 'intro', name: 'Free consultation' },
+  { id: 'workshop', name: 'AI education workshop' },
+  { id: 'review', name: 'AI safety review' },
+  { id: 'pilot', name: 'AI implementation pilot' },
 ];
 
-export const PRICE_TERMS =
-  'We agree on scope and price in writing before paid work begins. Software subscriptions, travel, and additional integrations are quoted separately when needed.';
+export const CONSULT_NOTE = 'Every engagement starts with a free consultation. There’s no clock running: we talk until you have a clear first step.';
 
 export const STEPS = [
-  { title: 'Talk', text: 'A free 20-minute conversation about one task your team does every week.' },
-  { title: 'Agree', text: 'Scope and price in writing before any paid work begins.' },
+  { title: 'Talk', text: 'A free consultation about one task your team does every week. No time limit and no obligation.' },
+  { title: 'Plan', text: 'A written plan shaped around your team, agreed together before any work begins.' },
   { title: 'Do the work', text: 'A workshop, review or pilot, with written notes your team keeps.' },
+];
+
+// Everyday tasks shown in the scrolling band on the homepage.
+export const TASKS = [
+  'Estimate follow-ups', 'Shift handoffs', 'Store questions', 'Meeting notes', 'Job checklists', 'Social posts',
+  'Supplier emails', 'Staff training guides', 'Review replies', 'Weekly schedules', 'Inventory notes', 'Customer FAQs',
 ];
 
 export const VALUES = [
@@ -113,7 +114,7 @@ export const VALUES = [
 ];
 
 export const FAQ = [
-  { q: 'Do we need to buy new software?', a: 'Usually not. Pilots start in a tool you already use. If a subscription would help, we’ll say so and quote it separately.' },
-  { q: 'Can you come to us?', a: 'Yes. Workshops and reviews can run at your business in Rayville and nearby towns. Travel further out is quoted before work begins.' },
-  { q: 'What should we bring to the free conversation?', a: 'One task your team does every week, who does it now, and what a better result would look like. The project-brief worksheet on the contact page helps you write it down.' },
+  { q: 'Do we need to buy new software?', a: 'Usually not. Pilots start in a tool you already use. If a subscription would help, we’ll say so up front.' },
+  { q: 'Can you come to us?', a: 'Yes. Workshops and reviews can run at your business in Rayville and nearby towns. Further out? Just ask, and we’ll work it out together.' },
+  { q: 'What should we bring to the free consultation?', a: 'One task your team does every week, who does it now, and what a better result would look like. The project-brief worksheet on the contact page helps you write it down.' },
 ];

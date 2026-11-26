@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Entry } from '@/lib/data';
-import { EXAMPLES, type Example, type Price, type Service } from '@/lib/site';
+import { EXAMPLES, type Example, type Service } from '@/lib/site';
 
 export function Check() {
   return (
@@ -39,7 +39,6 @@ export function ServiceCard({ s, full = false }: { s: Service; full?: boolean })
           <li key={i}><Check /><span>{i}</span></li>
         ))}
       </ul>
-      <p className="meta"><strong>{s.price}</strong></p>
       <Link className="card-link" href={`/contact?service=${s.id}`}>Discuss {s.name.replace(/^AI /, 'AI ')}</Link>
     </article>
   );
@@ -68,20 +67,6 @@ export function ExampleCard({ e }: { e: Example }) {
   );
 }
 
-export function PriceCard({ p, compact = false }: { p: Price; compact?: boolean }) {
-  return (
-    <article className="card">
-      <span className="tab">{p.id === 'intro' ? 'Start here' : 'Service'}</span>
-      <h3>{p.name}</h3>
-      <p><span className="price">{p.amount}</span> <span className="price-unit">{p.unit}</span></p>
-      {!compact && <p>{p.scope}</p>}
-      <div style={{ marginTop: 'auto', paddingTop: 'var(--space-1)' }}>
-        <Link className="btn btn-secondary" href={`/contact?service=${p.id}`}>Discuss this</Link>
-      </div>
-    </article>
-  );
-}
-
 export function PostCard({ post }: { post: Entry }) {
   const date = new Date(post.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   return (
@@ -98,15 +83,15 @@ export function PostCard({ post }: { post: Entry }) {
 }
 
 export function CtaBand({
-  title = 'Bring one task to a free 20-minute conversation',
-  text = 'Tell us one thing your team does every week. We’ll talk through whether AI can help, and what a sensible first step looks like.',
+  title = 'Bring one task to a free consultation',
+  text = 'Tell us one thing your team does every week. We’ll talk it through for as long as it takes, and you’ll leave with a sensible first step. No cost, no clock, no obligation.',
 }: { title?: string; text?: string }) {
   return (
     <section className="section band-green" aria-labelledby="cta-title">
       <div className="container cta">
         <h2 id="cta-title">{title}</h2>
         <p>{text}</p>
-        <Link className="btn btn-primary" href="/contact">Book a call</Link>
+        <Link className="btn btn-primary btn-glow" href="/contact">Book your free consultation</Link>
       </div>
     </section>
   );

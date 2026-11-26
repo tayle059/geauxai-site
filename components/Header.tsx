@@ -25,7 +25,7 @@ export default function Header() {
               </li>
             ))}
           </ul>
-          <Link className="btn btn-primary" href="/contact">Book a call</Link>
+          <Link className="btn btn-primary" href="/contact">Free consultation</Link>
         </nav>
         <button type="button" className="menu-button" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((v) => !v)}>
           <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
@@ -46,7 +46,7 @@ export default function Header() {
                 </li>
               ))}
             </ul>
-            <Link className="btn btn-primary" href="/contact">Book a call</Link>
+            <Link className="btn btn-primary" href="/contact">Free consultation</Link>
           </div>
         </nav>
       )}

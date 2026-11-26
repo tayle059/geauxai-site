@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { EXAMPLES } from '@/lib/site';
-import { ExampleCard } from './Blocks';
+import LiveDraft from './LiveDraft';
 
 export default function ExamplePicker() {
   const [active, setActive] = useState(EXAMPLES[0].id);
@@ -16,7 +16,7 @@ export default function ExamplePicker() {
         ))}
       </div>
       <div aria-live="polite">
-        <ExampleCard e={current} />
+        <LiveDraft key={current.id} e={current} />
       </div>
     </div>
   );

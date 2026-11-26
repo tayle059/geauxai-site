@@ -3,9 +3,11 @@ import '@fontsource-variable/fraunces/wght-italic.css';
 import '@fontsource-variable/public-sans';
 import './globals.css';
 import './interactive.css';
+import './showcase.css';
 import type { Metadata, Viewport } from 'next';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import Motion from '@/components/Motion';
 import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
@@ -36,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         <main id="main">{children}</main>
         <Footer />
+        <Motion />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgLd }} />
       </body>
     </html>
