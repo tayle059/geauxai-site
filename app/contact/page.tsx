@@ -1,5 +1,5 @@
 import { getPage, jsonLd, seoMetadata } from '@/lib/data';
-import { PRICES, SITE } from '@/lib/site';
+import { CONSULT_NOTE, SITE, TOPICS } from '@/lib/site';
 import { PageHead } from '@/components/Blocks';
 import ContactForm from '@/components/ContactForm';
 import BriefWorksheet from '@/components/BriefWorksheet';
@@ -13,7 +13,7 @@ export async function generateMetadata() {
 export default async function Contact({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
   const [page, params] = await Promise.all([getPage('contact'), searchParams]);
   const ld = jsonLd(page);
-  const service = PRICES.find((p) => p.id === params.service);
+  const service = TOPICS.find((t) => t.id === params.service);
   return (
     <>
       <PageHead eyebrow="Contact" title={page.title} lead={page.excerpt} />
@@ -21,8 +21,9 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
         <div className="container split" style={{ alignItems: 'start' }}>
           <div className="card">
             <span className="tab">Send a note</span>
-            <h2 style={{ fontSize: 'var(--text-h3)', lineHeight: 'var(--leading-h3)' }}>Book a free 20-minute introduction</h2>
-            <ContactForm defaultSubject={service ? `About: ${service.name}` : 'Free introduction'} />
+            <h2 style={{ fontSize: 'var(--text-h3)', lineHeight: 'var(--leading-h3)' }}>Book your free consultation</h2>
+            <p className="muted">{CONSULT_NOTE}</p>
+            <ContactForm defaultSubject={service && service.id !== 'intro' ? `Free consultation: ${service.name}` : 'Free consultation'} />
           </div>
           <aside className="card ruled" aria-labelledby="details-title">
             <span className="tab">Details</span>
@@ -39,7 +40,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
           <div className="section-head">
             <span className="eyebrow">Consultation worksheet</span>
             <h2 id="brief-title">Prepare a <em>project brief</em></h2>
-            <p className="lead">Bring one task to your free 20-minute introduction. This worksheet gives you a copy to keep and share when you arrange a meeting. Nothing you type here is sent anywhere.</p>
+            <p className="lead">Bring one task to your free consultation. This worksheet gives you a copy to keep and share when you arrange a meeting. Nothing you type here is sent anywhere.</p>
           </div>
           <BriefWorksheet initialService={params.service} />
         </div>

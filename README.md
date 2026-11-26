@@ -27,5 +27,5 @@ npm run dev
 | Output directory | `.next` |
 | Root directory | `.` |
 
-Fixed copy for services, pricing and examples lives in `lib/site.ts`; everything that talks to
+Fixed copy for services, consultation topics and examples lives in `lib/site.ts` (there are no set prices; `/pricing` redirects to `/contact`); everything that talks to
 WordPress is in `lib/data.ts`.

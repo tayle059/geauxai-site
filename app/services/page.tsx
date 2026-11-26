@@ -1,5 +1,5 @@
 import { getPage, jsonLd, seoMetadata } from '@/lib/data';
-import { SERVICES, STEPS } from '@/lib/site';
+import { FAQ, SERVICES, STEPS } from '@/lib/site';
 import { Check, CtaBand, PageHead } from '@/components/Blocks';
 import Link from 'next/link';
 
@@ -29,7 +29,6 @@ export default async function Services() {
               <span className="eyebrow">{s.tab}</span>
               <h2 id={`${s.id}-title`}>{s.name}</h2>
               <p className="lead">{s.summary}</p>
-              <p className="meta"><strong>{s.price}</strong></p>
             </div>
             <article className="card ruled">
               <span className="tab">{s.detailTitle}</span>
@@ -48,7 +47,7 @@ export default async function Services() {
             <span className="eyebrow">How it works</span>
             <h2 id="how-title">Three plain <em>steps</em></h2>
           </div>
-          <ol className="grid grid-3 steps" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <ol className="grid grid-3 steps steps-flow">
             {STEPS.map((s, i) => (
               <li key={s.title} className="card">
                 <span className="step-num" aria-hidden="true">{i + 1}</span>
@@ -57,6 +56,17 @@ export default async function Services() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+      <section className="section band-surface" aria-labelledby="faq-title">
+        <div className="container prose">
+          <h2 id="faq-title">Common questions</h2>
+          {FAQ.map((f) => (
+            <details key={f.q} className="faq">
+              <summary><h3>{f.q}</h3></summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
         </div>
       </section>
       <CtaBand />

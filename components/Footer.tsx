@@ -26,7 +26,7 @@ export default function Footer() {
             <p style={{ marginTop: 'var(--space-2)' }}><Link href="/contact">Contact us</Link></p>
           </div>
         </div>
-        <p className="footer-small">© {new Date().getFullYear()} {SITE.name}. Scope and price are agreed in writing before paid work begins.</p>
+        <p className="footer-small">© {new Date().getFullYear()} {SITE.name}. Every engagement starts with a free consultation. This site was designed and built with AI, the same way we help our clients work.</p>
       </div>
     </footer>
   );

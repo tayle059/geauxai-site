@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { PRICES, SITE } from '@/lib/site';
+import { SITE, TOPICS } from '@/lib/site';
 
 // Builds a plain-text project brief in the visitor's browser. Nothing is sent or stored.
 export default function BriefWorksheet({ initialService = 'intro' }: { initialService?: string }) {
   const [business, setBusiness] = useState('');
-  const [service, setService] = useState(PRICES.some((p) => p.id === initialService) ? initialService : 'intro');
+  const [service, setService] = useState(TOPICS.some((t) => t.id === initialService) ? initialService : 'intro');
   const [task, setTask] = useState('');
   const [goal, setGoal] = useState('');
   const [brief, setBrief] = useState<string | null>(null);
@@ -17,11 +17,10 @@ export default function BriefWorksheet({ initialService = 'intro' }: { initialSe
   }, [brief]);
 
   function build() {
-    const p = PRICES.find((x) => x.id === service) ?? PRICES[0];
+    const t = TOPICS.find((x) => x.id === service) ?? TOPICS[0];
     const lines = [SITE.name.toUpperCase(), `Consultation brief | ${SITE.location}`, ''];
     if (business.trim()) lines.push(`Business: ${business.trim()}`, '');
-    lines.push(`Service to discuss: ${p.name}`, `Estimated fee: ${p.amount} ${p.unit}`);
-    if (p.id !== 'intro') lines.push('Final scope and price are agreed in writing before paid work begins.');
+    lines.push(`Topic to discuss: ${t.name}`, 'Consultation: free, with no time limit');
     lines.push('', 'Task to improve', task.trim());
     if (goal.trim()) lines.push('', 'Desired result', goal.trim());
     lines.push('', 'Questions for our conversation', 'How often does the task come up?', 'What information may staff use?', 'Who checks the result?', 'How will we tell whether the change helped?');
@@ -45,7 +44,7 @@ export default function BriefWorksheet({ initialService = 'intro' }: { initialSe
   }
 
   const blank = () =>
-    [`${SITE.name.toUpperCase()}`, 'Project brief worksheet', '', 'Business (optional):', '', 'Service to discuss:', '', 'What task would you like to improve? How often does it come up?', '', '', 'What would a better result look like?', ''].join('\n');
+    [`${SITE.name.toUpperCase()}`, 'Project brief worksheet', '', 'Business (optional):', '', 'Topic to discuss:', '', 'What task would you like to improve? How often does it come up?', '', '', 'What would a better result look like?', ''].join('\n');
 
   if (brief) {
     return (
@@ -72,9 +71,9 @@ export default function BriefWorksheet({ initialService = 'intro' }: { initialSe
         <input className="input" id="bw-business" value={business} onChange={(e) => setBusiness(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="bw-service">Service to discuss</label>
+        <label htmlFor="bw-service">What would you like to discuss?</label>
         <select className="select" id="bw-service" value={service} onChange={(e) => setService(e.target.value)}>
-          {PRICES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {TOPICS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </div>
       <div className="field">
