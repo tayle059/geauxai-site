@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: `${SITE.name} | Small Business AI Consulting in Rayville, LA`, template: `%s | ${SITE.name}` },
   description: SITE.blurb,
-  icons: { icon: [{ url: '/logo-mark.svg', type: 'image/svg+xml' }] },
+  icons: { icon: [{ url: '/logo-mark.svg', type: 'image/svg+xml' }], apple: '/apple-icon.png' },
 };
 
 export const viewport: Viewport = { themeColor: '#FBF6EC', width: 'device-width', initialScale: 1 };
