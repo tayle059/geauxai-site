@@ -1,7 +1,9 @@
 import { getPage, jsonLd, seoMetadata } from '@/lib/data';
 import { FAQ, SERVICES, STEPS } from '@/lib/site';
 import { Check, CtaBand, PageHead } from '@/components/Blocks';
+import WorkshopPicker from '@/components/WorkshopPicker';
 import Link from 'next/link';
+import { Fragment } from 'react';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +25,8 @@ export default async function Services() {
         </section>
       )}
       {SERVICES.map((s, i) => (
-        <section key={s.id} id={s.id} className={`section${i % 2 ? ' band-surface' : ''}`} aria-labelledby={`${s.id}-title`}>
+        <Fragment key={s.id}>
+        <section id={s.id} className={`section${i % 2 ? ' band-surface' : ''}`} aria-labelledby={`${s.id}-title`}>
           <div className={`container split${i % 2 ? ' reverse' : ''}`}>
             <div className="section-head" style={{ marginBottom: 0 }}>
               <span className="eyebrow">{s.tab}</span>
@@ -36,10 +39,26 @@ export default async function Services() {
               <ul className="checklist" aria-label="What's included">
                 {s.includes.map((x) => <li key={x}><Check /><span>{x}</span></li>)}
               </ul>
-              <div><Link className="btn btn-secondary" href={`/contact?service=${s.id}`}>Discuss this</Link></div>
+              <div className="btn-row">
+                {s.id === 'workshop' && <a className="btn btn-primary" href="#workshops">See all 16 workshops</a>}
+                <Link className="btn btn-secondary" href={`/contact?service=${s.id}`}>Discuss this</Link>
+              </div>
             </article>
           </div>
         </section>
+        {s.id === 'workshop' && (
+          <section id="workshops" className="section band-surface" aria-labelledby="workshops-title">
+            <div className="container">
+              <div className="section-head">
+                <span className="eyebrow">Workshop menu</span>
+                <h2 id="workshops-title">Choose your <em>workshop</em></h2>
+                <p className="lead">Every workshop is a private, hands-on 90-minute session for up to five people, built around tasks from your own business. Not sure which fits? We’ll help you pick during the free consultation.</p>
+              </div>
+              <WorkshopPicker />
+            </div>
+          </section>
+        )}
+        </Fragment>
       ))}
       <section className="section" aria-labelledby="how-title">
         <div className="container">

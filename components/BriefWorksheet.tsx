@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { SITE, TOPICS } from '@/lib/site';
+import { SITE, TOPICS, WORKSHOPS } from '@/lib/site';
 
 // Builds a plain-text project brief in the visitor's browser. Nothing is sent or stored.
-export default function BriefWorksheet({ initialService = 'intro' }: { initialService?: string }) {
+export default function BriefWorksheet({ initialService = 'intro', initialWorkshop = '' }: { initialService?: string; initialWorkshop?: string }) {
   const [business, setBusiness] = useState('');
   const [service, setService] = useState(TOPICS.some((t) => t.id === initialService) ? initialService : 'intro');
+  const [workshop, setWorkshop] = useState(WORKSHOPS.some((w) => w.id === initialWorkshop) ? initialWorkshop : '');
   const [task, setTask] = useState('');
   const [goal, setGoal] = useState('');
   const [brief, setBrief] = useState<string | null>(null);
@@ -20,7 +21,9 @@ export default function BriefWorksheet({ initialService = 'intro' }: { initialSe
     const t = TOPICS.find((x) => x.id === service) ?? TOPICS[0];
     const lines = [SITE.name.toUpperCase(), `Consultation brief | ${SITE.location}`, ''];
     if (business.trim()) lines.push(`Business: ${business.trim()}`, '');
-    lines.push(`Topic to discuss: ${t.name}`, 'Consultation: free, with no time limit');
+    lines.push(`Topic to discuss: ${t.name}`);
+    if (t.id === 'workshop') lines.push(`Workshop: ${WORKSHOPS.find((w) => w.id === workshop)?.name ?? 'Not sure yet, help me choose'}`);
+    lines.push('Consultation: free, with no time limit');
     lines.push('', 'Task to improve', task.trim());
     if (goal.trim()) lines.push('', 'Desired result', goal.trim());
     lines.push('', 'Questions for our conversation', 'How often does the task come up?', 'What information may staff use?', 'Who checks the result?', 'How will we tell whether the change helped?');
@@ -76,6 +79,15 @@ export default function BriefWorksheet({ initialService = 'intro' }: { initialSe
           {TOPICS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </div>
+      {service === 'workshop' && (
+        <div className="field">
+          <label htmlFor="bw-workshop">Which workshop? <span className="muted">(optional)</span></label>
+          <select className="select" id="bw-workshop" value={workshop} onChange={(e) => setWorkshop(e.target.value)}>
+            <option value="">Not sure yet, help me choose</option>
+            {WORKSHOPS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="bw-task">What task would you like to improve?</label>
         <span className="hint" id="bw-task-hint">Include how often it comes up, if you know.</span>
