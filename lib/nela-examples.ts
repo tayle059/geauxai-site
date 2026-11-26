@@ -1,6 +1,6 @@
 // Interactive examples for Northeast Louisiana businesses (Examples page), grouped by what AI does.
-// One unit in every output (a sentence, row or line) starts with "!!": the planted mistake visitors try to spot.
-// {biz} and {town} are filled in from what the visitor types (or the defaults below).
+// One unit in every output (a sentence, row, line, day, rule or question) starts with "!!":
+// the planted mistake visitors try to spot. {biz} and {town} are filled in from what the visitor types.
 
 export type Tone = 'friendly' | 'professional' | 'short';
 export const TONES: { id: Tone; name: string }[] = [
@@ -13,29 +13,39 @@ export const EXAMPLE_GROUPS = [
   { id: 'read', name: 'Read it for me', blurb: 'Pull the useful parts out of receipts, contracts, voice memos and handwriting.' },
   { id: 'analyze', name: 'Help me decide', blurb: 'Turn sales numbers, reviews and quotes into a clear picture.' },
   { id: 'create', name: 'Make it for me', blurb: 'Build schedules, training, recipes and translations from what you already know.' },
-  { id: 'write', name: 'Write it for me', blurb: 'Turn quick notes into replies, posts and follow-ups.' },
+  { id: 'write', name: 'Write it for me', blurb: 'Turn quick notes into texts, posts and emails.' },
 ] as const;
 export type ExampleGroup = (typeof EXAMPLE_GROUPS)[number]['id'];
 
 // What the AI starts from.
 export type Input =
-  | { style: 'notes' | 'doc' | 'handwritten'; lines: string[] }
+  | { style: 'notes' | 'handwritten'; lines: string[] }
+  | { style: 'doc'; title?: string; footer?: string; lines: string[] }
+  | { style: 'recipe'; title: string; subtitle: string; lines: string[] }
   | { style: 'memo'; seconds: number; lines: string[] }
   | { style: 'receipts'; slips: string[][] }
   | { style: 'table'; columns: string[]; rows: string[][] }
+  | { style: 'cards'; cards: { title: string; tag: string; lines: string[] }[] }
+  | { style: 'reviews'; summary: string; reviews: { stars: number; name: string; text: string }[] }
   | { style: 'handbook'; title: string; section: string; page: number; rules: HandbookRule[] };
 
 export type HandbookRule = { value: string; unit: string; label: string; text: string; tone?: 'hot' | 'cold' };
 
-// What the AI produces. Clickable units: message sentences, table rows, list items, quiz questions.
+// What the AI produces. Stats and bars are summaries; every other block is made of clickable units.
 export type Block =
+  | { type: 'stats'; items: [string, string][] }
+  | { type: 'bars'; title: string; prefix?: string; data: [string, number][] }
   | { type: 'table'; title?: string; columns: string[]; rows: string[][] }
   | { type: 'list'; title?: string; items: string[] }
-  | { type: 'bars'; title: string; prefix?: string; data: [string, number][] }
+  | { type: 'ticket'; title: string; meta: [string, string][]; sections: { title: string; rows: [string, string][] }[] }
+  | { type: 'week'; title: string; days: { day: string; slots: [string, string][] }[] }
+  | { type: 'sign'; title: string; subtitle: string; rules: [string, string][] }
   | { type: 'quiz'; title: string; subtitle: string; instructions: string; questions: { q: string; options: string[] }[]; footer: string };
 
+export type Channel = { type: 'text'; to: string } | { type: 'email'; to: string; subject: string } | { type: 'post' };
+
 export type Output =
-  | { kind: 'message'; tones: Record<Tone, string[]> }
+  | { kind: 'message'; channel: Channel; tones: Record<Tone, string[]> }
   | { kind: 'blocks'; blocks: Block[] };
 
 export type NelaExample = {
@@ -78,20 +88,23 @@ export const NELA_EXAMPLES: NelaExample[] = [
     outputLabel: 'AI expense sheet',
     output: {
       kind: 'blocks',
-      blocks: [{
-        type: 'table',
-        columns: ['Date', 'Vendor', 'What', 'Category', 'Amount'],
-        rows: [
-          ['Nov 18', 'Farm supply', 'Fence posts, wire', 'Repairs', '$412.60'],
-          ['Nov 18', 'Fuel stop', 'Diesel, 38.2 gal', 'Fuel', '$139.84'],
-          ['!!Nov 19', 'Feed store', 'Cattle cubes, 20 bags', 'Feed', '$381.00'],
-          ['Nov 20', 'Parts store', 'Hydraulic filter', 'Repairs', '$46.27'],
-          ['Nov 21', 'Fuel stop', 'Diesel, 41.2 gal', 'Fuel', '$150.88'],
-        ],
-      }],
+      blocks: [
+        {
+          type: 'table',
+          columns: ['Date', 'Vendor', 'What', 'Category', 'Amount'],
+          rows: [
+            ['Nov 18', 'Farm supply', 'Fence posts, wire', 'Repairs', '$412.60'],
+            ['Nov 18', 'Fuel stop', 'Diesel, 38.2 gal', 'Fuel', '$139.84'],
+            ['!!Nov 19', 'Feed store', 'Cattle cubes, 20 bags', 'Feed', '$381.00'],
+            ['Nov 20', 'Parts store', 'Hydraulic filter', 'Repairs', '$46.27'],
+            ['Nov 21', 'Fuel stop', 'Diesel, 41.2 gal', 'Fuel', '$150.88'],
+          ],
+        },
+        { type: 'stats', items: [['Week total', '$1,130.59'], ['Repairs', '$458.87'], ['Fuel', '$290.72'], ['Feed', '$381.00']] },
+      ],
     },
-    why: 'The feed receipt says $318.00, but the AI read it as $381.00. Swapped digits on a faded receipt are easy to miss, and they add up by tax time.',
-    fix: 'Nov 19 · Feed store · Cattle cubes, 20 bags · Feed · $318.00',
+    why: 'The feed receipt says $318.00, but the AI read it as $381.00, and the mistake flowed straight into the Feed and week totals. Swapped digits on a faded receipt are easy to miss, and they add up by tax time.',
+    fix: 'Nov 19 · Feed store · Cattle cubes, 20 bags · Feed · $318.00 (week total $1,067.59)',
     review: 'Someone spot-checks the amounts against the paper receipts before the sheet goes to the bookkeeper.',
   },
   {
@@ -99,9 +112,11 @@ export const NELA_EXAMPLES: NelaExample[] = [
     group: 'read',
     business: 'Row-crop farm',
     title: 'Equipment lease in plain English',
-    inputLabel: 'From a 14-page tractor lease',
+    inputLabel: 'Page 4 of a 14-page tractor lease',
     input: {
       style: 'doc',
+      title: 'Equipment Lease Agreement',
+      footer: 'Lessee initials ______        Page 4 of 14',
       lines: [
         '§4.2 Term. The lease term is thirty-six (36) months, beginning on the Delivery Date.',
         '§4.3 Rent. Lessee shall pay $1,150.00 monthly, due on the 1st. Payments received more than ten (10) days late incur a fee of five percent (5%).',
@@ -115,6 +130,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
     output: {
       kind: 'blocks',
       blocks: [
+        { type: 'stats', items: [['Monthly', '$1,150'], ['Term', '36 months'], ['Hours / year', '500 max']] },
         { type: 'list', title: 'What it costs', items: [
           '$1,150 a month, due on the 1st.',
           'Late fee: 5% if a payment is more than 10 days late.',
@@ -137,7 +153,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'voice-ticket',
     group: 'read',
     business: 'HVAC',
-    title: 'Voice memo → job ticket',
+    title: 'Voice memo → service ticket',
     inputLabel: 'Voice memo recorded in the truck',
     input: {
       style: 'memo',
@@ -148,31 +164,29 @@ export const NELA_EXAMPLES: NelaExample[] = [
       ],
     },
     working: 'Listening to the memo',
-    outputLabel: 'AI job ticket',
+    outputLabel: 'AI service ticket',
     output: {
       kind: 'blocks',
       blocks: [{
-        type: 'list',
-        title: '{biz} · Service ticket · Miller residence',
-        items: [
-          'Call type: No cooling',
-          'Replaced dual run capacitor (45/5 µF) on condenser',
-          'Replaced pitted contactor',
-          '!!Refrigerant added: 4 lbs R-410A',
-          'Follow-up: Quote a smart thermostat for the customer',
-          'Follow-up: Return Thursday to check slow drain line',
+        type: 'ticket',
+        title: '{biz} · Service Ticket',
+        meta: [['Ticket', '#4127'], ['Customer', 'Miller residence'], ['Call type', 'No cooling'], ['Source', 'Tech voice memo']],
+        sections: [
+          { title: 'Work performed', rows: [['Condenser', 'Replaced dual run capacitor (45/5 µF)'], ['Condenser', 'Replaced pitted contactor']] },
+          { title: 'Materials used', rows: [['Dual run capacitor, 45/5 µF', 'Qty 1'], ['Contactor', 'Qty 1'], ['!!R-410A refrigerant', '4 lbs']] },
+          { title: 'Follow-up', rows: [['Quote', 'Smart thermostat for customer'], ['Return visit', 'Thursday: check slow drain line']] },
         ],
       }],
     },
     why: 'The tech said about 2 pounds. Doubling the refrigerant on the ticket means a wrong bill and wrong service records.',
-    fix: 'Refrigerant added: about 2 lbs R-410A',
+    fix: 'R-410A refrigerant · about 2 lbs',
     review: 'The tech reads the ticket before it goes to billing. It takes 20 seconds instead of 10 minutes of typing.',
   },
   {
     id: 'whiteboard',
     group: 'read',
     business: 'Caterer',
-    title: 'Handwritten order → typed list',
+    title: 'Whiteboard order → typed order sheet',
     inputLabel: 'Photo of the order on the kitchen whiteboard',
     input: {
       style: 'handwritten',
@@ -187,25 +201,27 @@ export const NELA_EXAMPLES: NelaExample[] = [
       ],
     },
     working: 'Reading handwriting',
-    outputLabel: 'AI order list',
+    outputLabel: 'AI order sheet',
     output: {
       kind: 'blocks',
-      blocks: [{
-        type: 'list',
-        title: 'Friday fish fry · 120 plates',
-        items: [
-          'Catfish fillets: 60 lb',
-          'Fries: 3 cases',
-          '!!Hushpuppy mix: 9 bags',
-          'Coleslaw: 5 gallons',
-          'Sweet tea: 10 gallons',
-          'Pickup: Friday, 4:30 p.m.',
-        ],
-      }],
+      blocks: [
+        { type: 'stats', items: [['Event', 'Friday fish fry'], ['Plates', '120'], ['Pickup', 'Fri 4:30 p.m.']] },
+        {
+          type: 'table',
+          columns: ['Item', 'Qty', 'Unit'],
+          rows: [
+            ['Catfish fillets', '60', 'lb'],
+            ['Fries', '3', 'cases'],
+            ['!!Hushpuppy mix', '9', 'bags'],
+            ['Coleslaw', '5', 'gallons'],
+            ['Sweet tea', '10', 'gallons'],
+          ],
+        },
+      ],
     },
     why: 'The board says 4 bags. The AI read a quick handwritten 4 as a 9, which means five extra bags on the supply order.',
-    fix: 'Hushpuppy mix: 4 bags',
-    review: 'Whoever wrote the board glances over the typed list before the supply order goes in.',
+    fix: 'Hushpuppy mix · 4 · bags',
+    review: 'Whoever wrote the board glances over the typed sheet before the supply order goes in.',
   },
 
   // ───────────── Help me decide ─────────────
@@ -232,6 +248,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
     output: {
       kind: 'blocks',
       blocks: [
+        { type: 'stats', items: [['Revenue', '$5,256'], ['Items sold', '582'], ['Top earner', 'Catfish plate']] },
         { type: 'bars', title: 'Revenue this week', prefix: '$', data: [['Catfish plate', 1988], ['Shrimp po-boy', 1152], ['Boudin balls', 840], ['Burger', 580], ['Gumbo bowl', 576], ['Side salad', 120]] },
         { type: 'list', title: 'What the numbers say', items: [
           'Catfish plates brought in the most money: $1,988, about 38% of the week’s $5,256.',
@@ -241,7 +258,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
         ] },
       ],
     },
-    why: 'Po-boys were $1,152 of $5,256, about 22%, not half. A confident wrong percentage can push you toward the wrong menu decision.',
+    why: 'Po-boys were $1,152 of $5,256, about 22%, not half. The chart right above shows it. A confident wrong percentage can push you toward the wrong menu decision.',
     fix: 'Shrimp po-boys were about 22% of sales, second only to catfish plates.',
     review: 'The owner checks any number that will drive a decision against the sales report itself.',
   },
@@ -249,17 +266,18 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'reviews',
     group: 'analyze',
     business: 'Auto repair',
-    title: 'Google reviews → what customers say',
-    inputLabel: '48 Google reviews (6 shown)',
+    title: 'Online reviews → what customers say',
+    inputLabel: 'Your online reviews',
     input: {
-      style: 'notes',
-      lines: [
-        '★★★★★ “Honest. Told me I didn’t need brakes yet when another shop said I did.”',
-        '★★★★☆ “Fair prices, but my truck was ready 2 hours after they said.”',
-        '★★★★★ “Explained everything in plain words. No runaround.”',
-        '★★☆☆☆ “Phone rings and rings. Had to drive over to ask a question.”',
-        '★★★★★ “Fixed my wife’s car same day. Good people.”',
-        '★★★☆☆ “Good work, but it took longer than quoted again.”',
+      style: 'reviews',
+      summary: '4.3 average · 48 reviews (6 shown)',
+      reviews: [
+        { stars: 5, name: 'Darrell T.', text: 'Honest. Told me I didn’t need brakes yet when another shop said I did.' },
+        { stars: 4, name: 'Kim B.', text: 'Fair prices, but my truck was ready 2 hours after they said.' },
+        { stars: 5, name: 'Marcus W.', text: 'Explained everything in plain words. No runaround.' },
+        { stars: 2, name: 'Jo L.', text: 'Phone rings and rings. Had to drive over to ask a question.' },
+        { stars: 5, name: 'Ray P.', text: 'Fixed my wife’s car same day. Good people.' },
+        { stars: 3, name: 'Tina S.', text: 'Good work, but it took longer than quoted again.' },
       ],
     },
     working: 'Reading all 48 reviews',
@@ -290,12 +308,11 @@ export const NELA_EXAMPLES: NelaExample[] = [
     title: 'Compare 3 fertilizer quotes',
     inputLabel: 'Three quotes for 40 tons',
     input: {
-      style: 'table',
-      columns: ['Vendor', 'Price/ton', 'Delivery', 'Terms'],
-      rows: [
-        ['Vendor A', '$612', 'Included', 'Net 30'],
-        ['Vendor B', '$595', '$650 flat fee', 'Net 30'],
-        ['Vendor C', '$605', 'Included', 'Pay on order'],
+      style: 'cards',
+      cards: [
+        { title: 'Vendor A', tag: 'Quote', lines: ['$612 / ton', 'Delivery: included', 'Terms: Net 30'] },
+        { title: 'Vendor B', tag: 'Quote', lines: ['$595 / ton', 'Delivery: $650 flat fee', 'Terms: Net 30'] },
+        { title: 'Vendor C', tag: 'Quote', lines: ['$605 / ton', 'Delivery: included', 'Terms: Pay on order'] },
       ],
     },
     working: 'Comparing quotes',
@@ -304,7 +321,8 @@ export const NELA_EXAMPLES: NelaExample[] = [
       kind: 'blocks',
       blocks: [{
         type: 'table',
-        columns: ['Vendor', 'Product (40 t)', 'Delivery', 'True total', 'Terms'],
+        title: 'True cost for 40 tons',
+        columns: ['Vendor', 'Product', 'Delivery', 'True total', 'Terms'],
         rows: [
           ['Vendor A', '$24,480', 'Included', '$24,480', 'Net 30'],
           ['!!Vendor B', '$23,800', 'Included', '$23,800', 'Net 30 · lowest'],
@@ -324,7 +342,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
     inputLabel: 'Last November’s sales vs. stock on hand',
     input: {
       style: 'table',
-      columns: ['Item', 'Sold last Nov', 'On hand', 'Supplier lead time'],
+      columns: ['Item', 'Sold last Nov', 'On hand', 'Lead time'],
       rows: [
         ['12 ga steel shot (box)', '240', '60', '3 weeks'],
         ['Chest waders', '35', '10', '4 weeks'],
@@ -337,18 +355,19 @@ export const NELA_EXAMPLES: NelaExample[] = [
     output: {
       kind: 'blocks',
       blocks: [{
-        type: 'list',
+        type: 'table',
         title: 'Order to cover a November like last year',
-        items: [
-          'Steel shot: order 180 boxes by mid-October (3-week lead time).',
-          '!!Chest waders: order 25 pairs in mid-November, when the season opens.',
-          'Hand warmers: order 250 pairs by late October (1-week lead time).',
-          'Decoy cord kits: order 35 by mid-October (2-week lead time).',
+        columns: ['Item', 'Order', 'Order by', 'Lead time'],
+        rows: [
+          ['Steel shot (12 ga)', '180 boxes', 'Mid-October', '3 weeks'],
+          ['!!Chest waders', '25 pairs', 'Mid-November (opener)', '4 weeks'],
+          ['Hand warmers', '250 pairs', 'Late October', '1 week'],
+          ['Decoy cord kits', '35 kits', 'Mid-October', '2 weeks'],
         ],
       }],
     },
     why: 'Waders take 4 weeks to arrive. Ordering at the opener means they show up after your busiest weeks are over.',
-    fix: 'Chest waders: order 25 pairs by early October to allow the 4-week lead time.',
+    fix: 'Chest waders · 25 pairs · Early October · 4 weeks',
     review: 'The buyer checks lead times with each supplier before placing orders.',
   },
 
@@ -358,16 +377,17 @@ export const NELA_EXAMPLES: NelaExample[] = [
     group: 'create',
     business: 'Church kitchen & catering',
     title: 'Scale a gumbo recipe for 60 + cost per plate',
-    inputLabel: 'Grandma’s recipe (serves 10) + last week’s prices',
+    inputLabel: 'Grandma’s recipe card + last week’s prices',
     input: {
-      style: 'handwritten',
+      style: 'recipe',
+      title: 'Chicken & Sausage Gumbo',
+      subtitle: 'Serves 10',
       lines: [
-        'Chicken & sausage gumbo – serves 10',
         '2 lb chicken thighs ($1.99/lb)',
         '1 lb andouille ($4.99/lb)',
-        '1 cup flour + 1 cup oil (roux)',
+        '1 cup flour + 1 cup oil for the roux',
         '2 onions, 1 bell pepper, 3 celery ribs',
-        '2 qt stock (~$1.50/qt)',
+        '2 qt stock (about $1.50/qt)',
         '3 cups rice',
       ],
     },
@@ -388,7 +408,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
             ['Rice', '18 cups', '$6.00'],
           ],
         },
-        { type: 'list', title: 'Cost', items: ['About $102.82 total, or about $1.71 a plate.'] },
+        { type: 'stats', items: [['Servings', '60'], ['Total cost', '≈ $102.82'], ['Per plate', '≈ $1.71']] },
       ],
     },
     why: '12 quarts is 3 gallons, not 6. Unit conversions are a classic AI slip, and this one could have you buying twice the stock or pulling out the wrong size pot.',
@@ -441,7 +461,7 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'schedule',
     group: 'create',
     business: 'Lawn care',
-    title: 'Jobs list → weekly crew schedule',
+    title: 'Jobs list → weekly crew board',
     inputLabel: 'This week’s jobs',
     input: {
       style: 'notes',
@@ -454,23 +474,22 @@ export const NELA_EXAMPLES: NelaExample[] = [
       ],
     },
     working: 'Building the schedule',
-    outputLabel: 'AI crew schedule',
+    outputLabel: 'AI crew board',
     output: {
       kind: 'blocks',
       blocks: [{
-        type: 'table',
+        type: 'week',
         title: '{biz} · This week',
-        columns: ['Day', 'Crew A', 'Crew B'],
-        rows: [
-          ['Monday', 'Rayville, 8 yards', 'Delhi, 5 yards'],
-          ['Tuesday', 'Monroe office park (all day)', 'Mangham, 3 yards'],
-          ['!!Wednesday', 'Open for rain delays', 'Rayville church grounds (half day)'],
+        days: [
+          { day: 'Monday', slots: [['Crew A', 'Rayville · 8 yards'], ['Crew B', 'Delhi · 5 yards']] },
+          { day: 'Tuesday', slots: [['Crew A', 'Monroe office park · all day'], ['Crew B', 'Mangham · 3 yards']] },
+          { day: '!!Wednesday', slots: [['Crew A', 'Open for rain delays'], ['Crew B', 'Rayville church grounds · half day']] },
         ],
       }],
     },
-    why: 'Crew B is off Wednesday. The schedule looks tidy, but it books a crew that won’t be there.',
+    why: 'Crew B is off Wednesday. The board looks tidy, but it books a crew that won’t be there.',
     fix: 'Wednesday · Crew A: Rayville church grounds (half day), then open for rain delays · Crew B: off',
-    review: 'The crew lead checks days off and drive times before the schedule is posted.',
+    review: 'The crew lead checks days off and drive times before the board is posted.',
   },
   {
     id: 'translate',
@@ -488,13 +507,14 @@ export const NELA_EXAMPLES: NelaExample[] = [
       ],
     },
     working: 'Translating',
-    outputLabel: 'AI side-by-side translation',
+    outputLabel: 'AI bilingual site sign',
     output: {
       kind: 'blocks',
       blocks: [{
-        type: 'table',
-        columns: ['English', 'Español'],
-        rows: [
+        type: 'sign',
+        title: 'Site Safety Rules',
+        subtitle: 'Reglas de seguridad en la obra',
+        rules: [
           ['Wear your harness on the roof at all times.', 'Use el arnés en el techo en todo momento.'],
           ['Drink water every 30 minutes.', 'Tome agua cada 30 minutos.'],
           ['!!Do not use the ladder near power lines.', 'Use la escalera cerca de los cables eléctricos.'],
@@ -512,13 +532,14 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'duck-booking',
     group: 'write',
     business: 'Hunting guide',
-    title: 'Answering a duck hunt booking request',
+    title: 'Text reply to a duck hunt booking',
     inputLabel: 'The owner’s quick notes',
-    input: { style: 'notes', lines: ['Group of 4 asking about Jan 10–11. We have the 10th open, 11th is booked. Blind hunt, meet at the landing 4:30 am. Bring waders, warm layers, shotgun, steel shot. Everyone needs their own license + duck stamps.'] },
+    input: { style: 'notes', lines: ['Group of 4 texted about Jan 10–11.', 'We have the 10th open, 11th is booked.', 'Blind hunt, meet at the landing 4:30 am.', 'Bring waders, warm layers, shotgun, steel shot.', 'Everyone needs their own license + duck stamps.'] },
     working: 'AI drafting',
-    outputLabel: 'AI draft',
+    outputLabel: 'AI text message',
     output: {
       kind: 'message',
+      channel: { type: 'text', to: 'Hunting party (4)' },
       tones: {
         friendly: [
           'Thanks for reaching out to {biz}! We’d love to have your group of four.',
@@ -547,13 +568,14 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'hvac-callback',
     group: 'write',
     business: 'HVAC',
-    title: 'Heat-wave reply to no-cool calls',
+    title: 'Heat-wave text to no-cool callers',
     inputLabel: 'The owner’s quick notes',
-    input: { style: 'notes', lines: ['40+ no-cool calls since Saturday. Booking 2–3 days out. Elderly or medical needs go first, tell us when you call. Ask them to check the breaker and change the filter first. Weekend after-hours fee applies.'] },
+    input: { style: 'notes', lines: ['40+ no-cool calls since Saturday.', 'Booking 2–3 days out.', 'Elderly or medical needs go first: tell us when you call.', 'Ask them to check the breaker and change the filter first.', 'Weekend after-hours fee applies.'] },
     working: 'AI drafting',
-    outputLabel: 'AI draft',
+    outputLabel: 'AI text message',
     output: {
       kind: 'message',
+      channel: { type: 'text', to: 'Customers waiting on a visit' },
       tones: {
         friendly: [
           'Thanks for calling {biz}. We know how miserable a hot house is right now.',
@@ -582,13 +604,14 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'crawfish-post',
     group: 'write',
     business: 'Restaurant',
-    title: 'Crawfish season Facebook post',
+    title: 'Crawfish season social post',
     inputLabel: 'The owner’s quick notes',
-    input: { style: 'notes', lines: ['Boiling Fri + Sat, 4–8. Market price, call for today’s price. Sides: corn, potatoes, sausage. Dine in or to go. We sold out by 7 last Saturday.'] },
+    input: { style: 'notes', lines: ['Boiling Fri + Sat, 4–8.', 'Market price: call for today’s price.', 'Sides: corn, potatoes, sausage.', 'Dine in or to go.', 'We sold out by 7 last Saturday.'] },
     working: 'AI drafting',
-    outputLabel: 'AI draft',
+    outputLabel: 'AI social post',
     output: {
       kind: 'message',
+      channel: { type: 'post' },
       tones: {
         friendly: [
           'Crawfish are on at {biz}! We’re boiling Friday and Saturday, 4 to 8.',
@@ -617,13 +640,14 @@ export const NELA_EXAMPLES: NelaExample[] = [
     id: 'roof-followup',
     group: 'write',
     business: 'Roofing',
-    title: 'Storm inspection follow-up',
+    title: 'Storm inspection follow-up email',
     inputLabel: 'The owner’s quick notes',
-    input: { style: 'notes', lines: ['Inspected after last week’s hail. Lifted shingles on the north side, 2 cracked vent boots. Photos attached. Recommend repair, not a full replacement. Customer asked about insurance. We don’t decide coverage.'] },
+    input: { style: 'notes', lines: ['Inspected after last week’s hail.', 'Lifted shingles on the north side, 2 cracked vent boots. Photos attached.', 'Recommend repair, not a full replacement.', 'Customer asked about insurance. We don’t decide coverage.'] },
     working: 'AI drafting',
-    outputLabel: 'AI draft',
+    outputLabel: 'AI email',
     output: {
       kind: 'message',
+      channel: { type: 'email', to: 'Homeowner', subject: 'Your roof inspection results' },
       tones: {
         friendly: [
           'Thanks for having {biz} out after the storm!',
