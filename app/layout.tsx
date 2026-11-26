@@ -1,0 +1,42 @@
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/fraunces/wght-italic.css';
+import '@fontsource-variable/public-sans';
+import './globals.css';
+import type { Metadata, Viewport } from 'next';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import { SITE } from '@/lib/site';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
+  title: { default: `${SITE.name} | Small Business AI Consulting in Rayville, LA`, template: `%s | ${SITE.name}` },
+  description: SITE.blurb,
+  icons: { icon: [{ url: '/logo-mark.svg', type: 'image/svg+xml' }] },
+};
+
+export const viewport: Viewport = { themeColor: '#FBF6EC', width: 'device-width', initialScale: 1 };
+
+const orgLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'ProfessionalService',
+  name: SITE.name,
+  url: SITE.url,
+  logo: `${SITE.url}/logo-mark.svg`,
+  description: SITE.blurb,
+  areaServed: 'Northeast Louisiana',
+  address: { '@type': 'PostalAddress', addressLocality: 'Rayville', addressRegion: 'LA', addressCountry: 'US' },
+}).replace(/</g, '\\u003c');
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <a className="skip-link" href="#main">Skip to content</a>
+        <Header />
+        <main id="main">{children}</main>
+        <Footer />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgLd }} />
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,33 @@
+import Link from 'next/link';
+import { NAV, SITE } from '@/lib/site';
+
+export default function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="container">
+        <div className="footer-grid">
+          <div>
+            <Link href="/" className="footer-logo">
+              <img src="/logo-mark.svg" alt="" width={40} height={40} />
+              {SITE.name}
+            </Link>
+            <p style={{ marginTop: 'var(--space-2)', maxWidth: '44ch' }}>{SITE.blurb}</p>
+          </div>
+          <nav aria-label="Footer">
+            <ul>
+              {NAV.map((item) => (
+                <li key={item.href}><Link href={item.href}>{item.label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+          <div>
+            <p><strong>{SITE.location}</strong></p>
+            <p style={{ marginTop: 'var(--space-1)' }}>Serving small businesses across Northeast Louisiana.</p>
+            <p style={{ marginTop: 'var(--space-2)' }}><Link href="/contact">Contact us</Link></p>
+          </div>
+        </div>
+        <p className="footer-small">© {new Date().getFullYear()} {SITE.name}. Scope and price are agreed in writing before paid work begins.</p>
+      </div>
+    </footer>
+  );
+}
