@@ -10,6 +10,7 @@ import { prefersReducedMotion } from './useTypewriter';
 type Unit = { bad: boolean; text: string; cells?: string[] };
 
 const strip = (s: string) => s.replace(/^!!/, '');
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
 // Interactive examples: pick what AI does, personalize, then spot the mistake in the AI's work.
 // Animation is visual only; screen readers get the finished result.
@@ -45,6 +46,11 @@ export default function ExampleLab() {
         units.push({ bad: it.startsWith('!!'), text: fill(strip(it)) });
         if (it.startsWith('!!')) unitNoun = 'line';
       }
+      if (b.type === 'quiz') b.questions.forEach((qq, qi) => {
+        const opts = qq.options.map((o, oi) => `${LETTERS[oi]}) ${o}`).join(', ');
+        units.push({ bad: qq.q.startsWith('!!'), text: `${qi + 1}. ${fill(strip(qq.q))} ${opts}` });
+        if (qq.q.startsWith('!!')) unitNoun = 'question';
+      });
     }
   }
   const fullText = units.map((u) => u.text).join(' ');
@@ -113,6 +119,43 @@ export default function ExampleLab() {
   // ── output blocks ──
   let u = 0; // running unit index while rendering blocks
   function renderBlock(b: Block, bi: number) {
+    if (b.type === 'quiz') {
+      const start = u;
+      u += b.questions.length;
+      return (
+        <div key={bi} className="quiz-sheet">
+          <div className="quiz-head">
+            <div>
+              <p className="quiz-title">{fill(b.title)}</p>
+              <p className="quiz-sub">{fill(b.subtitle)}</p>
+            </div>
+            <div className="quiz-fields" aria-hidden="true"><span>Name</span><span>Date</span><span>Score <b>/ {b.questions.length}</b></span></div>
+          </div>
+          <p className="quiz-instr">{b.instructions}</p>
+          <ol className="quiz-qs">
+            {b.questions.map((qq, qi) => {
+              const i = start + qi;
+              if (i >= count) return null;
+              return (
+                <li key={qi}>
+                  <button type="button" className={unitClass(i, 'unit quiz-q')} onClick={() => pick(i)}
+                    disabled={!done || solved || wrong.includes(i)} aria-label={unitLabel(i)}>
+                    <span className="quiz-num" aria-hidden="true">{qi + 1}</span>
+                    <span className="quiz-text">{fill(strip(qq.q))}</span>
+                    <span className="quiz-opts">
+                      {qq.options.map((o, oi) => (
+                        <span key={oi} className="quiz-opt"><i aria-hidden="true">{LETTERS[oi]}</i>{o}</span>
+                      ))}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {done && <p className="quiz-foot">{b.footer}</p>}
+        </div>
+      );
+    }
     if (b.type === 'bars') {
       const max = Math.max(...b.data.map(([, v]) => v));
       return (
@@ -266,7 +309,7 @@ export default function ExampleLab() {
               {done && !solved && (
                 <>
                   <p>One {unitNoun} in this result would cause a problem if you used it as is. <strong>Tap the {unitNoun} you’d fix.</strong></p>
-                  {wrong.length > 0 && <p className="lab-try">That {unitNoun} matches the original. Try another.</p>}
+                  {wrong.length > 0 && <p className="lab-try">That one checks out. Try another.</p>}
                   {wrong.length >= 2 && (
                     <button type="button" className="btn btn-secondary btn-sm" onClick={setRevealed}>Show me</button>
                   )}
@@ -322,6 +365,24 @@ function InputView({ input, fill }: { input: Input; fill: (s: string) => string 
             <thead><tr>{input.columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>{input.rows.map((r, i) => <tr key={i}>{r.map((c, ci) => <td key={ci}>{c}</td>)}</tr>)}</tbody>
           </table>
+        </div>
+      );
+    case 'handbook':
+      return (
+        <div className="handbook">
+          <div className="hb-head">
+            <span className="hb-brand">{fill(input.title)}</span>
+            <span className="hb-section">{input.section}</span>
+          </div>
+          <div className="hb-rules">
+            {input.rules.map((r) => (
+              <div key={r.label} className={`hb-rule${r.tone ? ` is-${r.tone}` : ''}`}>
+                <div className="hb-value"><strong>{r.value}</strong><span>{r.unit}</span></div>
+                <div className="hb-copy"><p className="hb-label">{r.label}</p><p>{r.text}</p></div>
+              </div>
+            ))}
+          </div>
+          <div className="hb-foot"><span>Questions? Ask your shift lead.</span><span>Page {input.page}</span></div>
         </div>
       );
     case 'handwritten':

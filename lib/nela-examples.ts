@@ -22,13 +22,17 @@ export type Input =
   | { style: 'notes' | 'doc' | 'handwritten'; lines: string[] }
   | { style: 'memo'; seconds: number; lines: string[] }
   | { style: 'receipts'; slips: string[][] }
-  | { style: 'table'; columns: string[]; rows: string[][] };
+  | { style: 'table'; columns: string[]; rows: string[][] }
+  | { style: 'handbook'; title: string; section: string; page: number; rules: HandbookRule[] };
 
-// What the AI produces. Clickable units: message sentences, table rows, list items.
+export type HandbookRule = { value: string; unit: string; label: string; text: string; tone?: 'hot' | 'cold' };
+
+// What the AI produces. Clickable units: message sentences, table rows, list items, quiz questions.
 export type Block =
   | { type: 'table'; title?: string; columns: string[]; rows: string[][] }
   | { type: 'list'; title?: string; items: string[] }
-  | { type: 'bars'; title: string; prefix?: string; data: [string, number][] };
+  | { type: 'bars'; title: string; prefix?: string; data: [string, number][] }
+  | { type: 'quiz'; title: string; subtitle: string; instructions: string; questions: { q: string; options: string[] }[]; footer: string };
 
 export type Output =
   | { kind: 'message'; tones: Record<Tone, string[]> }
@@ -396,36 +400,42 @@ export const NELA_EXAMPLES: NelaExample[] = [
     group: 'create',
     business: 'Restaurant',
     title: 'Handbook page → new-hire quiz',
-    inputLabel: 'From your food safety handbook',
+    inputLabel: 'Page 12 of your employee handbook',
     input: {
-      style: 'doc',
-      lines: [
-        'Hot holding: keep hot food at 135°F or above.',
-        'Cold holding: keep cold food at 41°F or below.',
-        'Wash hands for at least 20 seconds.',
-        'Store raw chicken on the bottom shelf, below ready-to-eat food.',
-        'Reheat leftovers to 165°F within 2 hours.',
+      style: 'handbook',
+      title: '{biz} Employee Handbook',
+      section: 'Section 4 · Food Safety Basics',
+      page: 12,
+      rules: [
+        { value: '135°F', unit: 'or hotter', label: 'Hot holding', text: 'Keep hot food on the line at 135°F or above. Check with a probe thermometer every 2 hours.', tone: 'hot' },
+        { value: '41°F', unit: 'or colder', label: 'Cold holding', text: 'Keep cold food in the cooler or on ice at 41°F or below.', tone: 'cold' },
+        { value: '20', unit: 'seconds', label: 'Handwashing', text: 'Wash with soap and warm water for at least 20 seconds, every time you return to the line.' },
+        { value: 'Bottom', unit: 'shelf', label: 'Cooler storage', text: 'Store raw chicken on the bottom shelf, below ready-to-eat food, so nothing drips onto it.' },
+        { value: '165°F', unit: 'in 2 hrs', label: 'Reheating', text: 'Reheat leftovers to 165°F within 2 hours before they go back on the line.', tone: 'hot' },
       ],
     },
     working: 'Writing the quiz',
-    outputLabel: 'AI quiz with answer key',
+    outputLabel: 'AI quiz, ready to print',
     output: {
       kind: 'blocks',
       blocks: [{
-        type: 'list',
-        title: 'New-hire food safety quiz',
-        items: [
-          '1. Hot food must be held at what temperature? Answer: 135°F or above',
-          '!!2. Cold food must be kept at or below what temperature? Answer: 45°F',
-          '3. How long should you wash your hands? Answer: At least 20 seconds',
-          '4. Where does raw chicken go in the cooler? Answer: Bottom shelf, below ready-to-eat food',
-          '5. Leftovers are reheated to what temperature? Answer: 165°F within 2 hours',
+        type: 'quiz',
+        title: 'Food Safety Basics Quiz',
+        subtitle: '{biz} · New-hire training · Handbook Section 4',
+        instructions: 'Circle the best answer for each question. You may not use your handbook.',
+        questions: [
+          { q: 'Hot food on the line must be held at what temperature?', options: ['115°F', '125°F', '135°F or above', '145°F'] },
+          { q: '!!Cold food must be kept at or below what temperature?', options: ['32°F', '45°F', '50°F', '60°F'] },
+          { q: 'How long should you wash your hands with soap and warm water?', options: ['5 seconds', '10 seconds', 'At least 20 seconds', 'Until they look clean'] },
+          { q: 'Where should raw chicken be stored in the cooler?', options: ['Top shelf', 'Middle shelf, next to the salads', 'Bottom shelf, below ready-to-eat food', 'Wherever there’s room'] },
+          { q: 'Leftovers must be reheated to what temperature, and how fast?', options: ['135°F within 4 hours', '165°F within 2 hours', '145°F within 1 hour', '155°F within 3 hours'] },
         ],
+        footer: 'Answer key printed separately for the manager.',
       }],
     },
-    why: 'Your handbook says 41°F. A wrong answer key trains new hires on the wrong rule, which is exactly what an inspector would catch.',
-    fix: '2. Cold food must be kept at or below what temperature? Answer: 41°F',
-    review: 'The manager checks the answer key against the handbook before the quiz is used.',
+    why: 'Your handbook says 41°F or below, but 41°F isn’t one of the choices. New hires will pick the closest answer, 45°F, and learn the wrong rule, which is exactly what an inspector would catch.',
+    fix: '2. Cold food must be kept at or below what temperature? A) 32°F  B) 41°F  C) 50°F  D) 60°F',
+    review: 'The manager takes the quiz with the handbook open before it’s handed out, and keeps the answer key separate.',
   },
   {
     id: 'schedule',
