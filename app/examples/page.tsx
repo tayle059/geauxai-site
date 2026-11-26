@@ -22,7 +22,7 @@ export default async function Examples() {
       <section className="section band-surface" aria-labelledby="check-title">
         <div className="container prose">
           <h2 id="check-title">What your team still checks</h2>
-          <p>Every sample draft has a <strong>staff review</strong> step. AI can tidy up notes and draft a reply, but it doesn’t know your schedule, your current prices or what happened on the job today. It can also sound confident while being wrong: a made-up price, an extra promise, a rule it guessed at. Someone who does the work reads the draft before it goes out.</p>
+          <p>Every example has a <strong>staff review</strong> step. AI can read a stack of receipts, summarize a lease, compare quotes, scale a recipe or build a schedule in seconds, but it doesn’t know your business the way you do. It can also be confidently wrong: a misread number, a dropped “no,” a unit conversion, a crew that’s off that day. Someone who knows the work checks the result before anyone relies on it.</p>
           <p>That checking habit is part of every Geaux AI workshop, especially <a href="/services#workshops">Checking AI’s Answers</a>.</p>
         </div>
       </section>
