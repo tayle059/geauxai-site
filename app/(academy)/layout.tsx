@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import { requireAcademy } from '@/lib/visibility';
 import '@/components/academy/kit/kit.css';
+import '@/components/academy/learn.css';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
