@@ -34,7 +34,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
             <span className="tab">Details</span>
             <h2 id="details-title" style={{ fontSize: 'var(--text-h3)', lineHeight: 'var(--leading-h3)' }}>Where we work</h2>
             <p><strong>{SITE.location}</strong></p>
-            <p>Workshops and reviews can run at your business in Rayville and nearby towns across Northeast Louisiana.</p>
+            <p>Workshops and reviews can run at your business, anywhere in the region.</p>
             <p>We usually reply within one business day.</p>
             {TEXT_LINE && (
               <div className="text-us-block">

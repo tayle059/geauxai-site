@@ -8,11 +8,12 @@ import type { Metadata, Viewport } from 'next';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Motion from '@/components/Motion';
+import GoogleTag from '@/components/GoogleTag';
 import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name} | Small Business AI Consulting in Rayville, LA`, template: `%s | ${SITE.name}` },
+  title: { default: `${SITE.name} | Small Business AI Consulting in Northeast Louisiana`, template: `%s | ${SITE.name}` },
   description: SITE.blurb,
   icons: { icon: [{ url: '/logo-mark.svg', type: 'image/svg+xml' }], apple: '/apple-icon.png' },
 };
@@ -31,7 +32,7 @@ const orgLd = JSON.stringify({
     name: `${p} Parish, Louisiana`,
   })),
   founder: { '@type': 'Person', name: 'Elizabeth Taylor', jobTitle: 'Founder', image: `${SITE.url}/elizabeth-taylor.jpg` },
-  address: { '@type': 'PostalAddress', addressLocality: 'Rayville', addressRegion: 'LA', addressCountry: 'US' },
+  address: { '@type': 'PostalAddress', addressRegion: 'LA', addressCountry: 'US' },
 }).replace(/</g, '\\u003c');
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer />
         <Motion />
+        <GoogleTag />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgLd }} />
       </body>
     </html>

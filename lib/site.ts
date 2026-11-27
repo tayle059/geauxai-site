@@ -4,10 +4,13 @@
 export const SITE = {
   name: 'Geaux AI',
   url: 'https://geauxai.tech',
-  location: 'Rayville, Louisiana',
+  location: 'Northeast Louisiana',
   tagline: 'Practical AI for local business.',
   blurb: 'AI training, safety guidance and hands-on setup for small businesses in Northeast Louisiana.',
 };
+
+// Google tag (Google Ads / Analytics), e.g. 'AW-123456789'. Empty means no tag and no tracking cookies.
+export const GOOGLE_TAG_ID = '';
 
 export const NAV = [
   { href: '/services', label: 'Services' },
@@ -145,7 +148,7 @@ export const VALUES = [
 
 export const FAQ = [
   { q: 'Do we need to buy new software?', a: 'Usually not. Pilots start in a tool you already use. If a subscription would help, we’ll say so up front.' },
-  { q: 'Can you come to us?', a: 'Yes. Workshops and reviews can run at your business in Rayville and nearby towns. Further out? Just ask, and we’ll work it out together.' },
+  { q: 'Can you come to us?', a: 'Yes. Workshops and reviews can run at your business, anywhere in Northeast Louisiana. Further out? Just ask, and we’ll work it out together.' },
   { q: 'What should we bring to the free consultation?', a: 'One task your team does every week, who does it now, and what a better result would look like. The project-brief worksheet on the contact page helps you write it down.' },
 ];
 

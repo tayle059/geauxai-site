@@ -5,7 +5,7 @@ import { getPosts } from '@/lib/data';
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages: MetadataRoute.Sitemap = ['', '/services', '/examples', '/insights', '/about', '/contact'].map((p) => ({
+  const pages: MetadataRoute.Sitemap = ['', '/services', '/examples', '/insights', '/about', '/contact', '/privacy'].map((p) => ({
     url: `${SITE.url}${p}`,
     changeFrequency: 'monthly',
     priority: p === '' ? 1 : 0.8,

@@ -23,12 +23,12 @@ export default function Footer() {
           </nav>
           <div>
             <p><strong>{SITE.location}</strong></p>
-            <p style={{ marginTop: 'var(--space-1)' }}>Serving small businesses across Northeast Louisiana.</p>
+            <p style={{ marginTop: 'var(--space-1)' }}>Serving small businesses across the region, at your place of business.</p>
             <p style={{ marginTop: 'var(--space-2)' }}><Link href="/contact">Contact us</Link></p>
             {TEXT_LINE && <p><TextUs variant="link" /></p>}
           </div>
         </div>
-        <p className="footer-small">© {new Date().getFullYear()} {SITE.name}. Every engagement starts with a free consultation. This site was designed and built with AI, the same way we help our clients work.</p>
+        <p className="footer-small">© {new Date().getFullYear()} {SITE.name}. Every engagement starts with a free consultation. This site was designed and built with AI, the same way we help our clients work. <Link href="/privacy">Privacy policy</Link></p>
       </div>
     </footer>
   );

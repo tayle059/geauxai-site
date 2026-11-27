@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CONTACT_FORM } from '@/lib/data';
 
@@ -99,6 +100,7 @@ export default function ContactForm({ defaultSubject = '' }: { defaultSubject?: 
         <button className="btn btn-primary" type="submit" disabled={state.kind === 'sending'}>
           {state.kind === 'sending' ? 'Sending…' : 'Send message'}
         </button>
+        <p className="muted" style={{ marginTop: 'var(--space-2)', fontSize: 'var(--text-small)' }}>We only use your details to reply to you. See our <Link href="/privacy">privacy policy</Link>.</p>
       </div>
       <div aria-live="polite">
         {state.message && <p className={`status${state.kind === 'error' ? ' is-error' : ''}`}>{state.message}</p>}
