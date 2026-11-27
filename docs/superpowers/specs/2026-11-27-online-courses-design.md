@@ -25,8 +25,9 @@ That covers all three reasons we discussed:
   - Each module opens with a short video of Elizabeth ("why this matters").
   - Lessons are written, hands-on material with screenshots, worked examples and interactive exercises, in the
     style of the site's existing "spot the mistake" demos.
-- **Badge.** Earned by passing an auto-graded final assessment: 80% to pass, retakes allowed. It mixes knowledge
+- **Badge.** Earned by passing an auto-graded final assessment: 80% to pass, unlimited retakes with no waiting time. It mixes knowledge
   questions with practical scenarios. Nobody grades by hand.
+- **Interactive and interesting.** This is a hard requirement from Elizabeth. Every lesson has the student doing something, not just reading (see "Making courses interactive").
 - **Verification.** Each badge has a public verification page on geauxai.tech and a one-click
   "Add to LinkedIn profile" link.
 - **Hidden until launch.** Nobody but Elizabeth can see or reach any part of it until she decides to launch.
@@ -91,9 +92,10 @@ domain hides nothing, and it would split the reputation away from geauxai.tech.
 - Individual buyers first; team seats later.
 - Per-course pricing at launch; all-access membership later.
 - Lesson format: a short video of her per module, then written and hands-on lessons.
-- Badge earned by an auto-graded final assessment (80%, retakes) plus a public verification page and a
+- Badge earned by an auto-graded final assessment (80%, retakes right away, with no wait) plus a public verification page and a
   LinkedIn link.
 - Built into geauxai.tech (approach B).
+- **Courses must be interactive and interesting.** Every lesson involves doing, not just reading.
 - **Course writing:** Claude drafts each course with her, and she reviews and approves it. She will not edit courses on her own, so there is no WordPress course editor.
 - Invisible to the public until she launches it.
 
@@ -173,17 +175,38 @@ Working name for the area: **Geaux AI Academy**. Easy to rename.
   Bunny Stream). Only enrolled students can play them. No public YouTube links.
 - **Progress:** tracked per lesson. Students can resume where they left off.
 
-### Interactive exercises
+### Making courses interactive
 
-- They reuse the patterns in `components/ExampleLab.tsx` and `lib/nela-examples.ts`.
-- Exercises are practice only and don't count toward the badge.
+Elizabeth requires that courses be interactive and interesting. Lessons are about 5–10 minutes. Each one
+mixes short reading with at least two hands-on pieces from a reusable kit of interactive components, built once
+and used across every course. The kit grows from the patterns already in `components/ExampleLab.tsx` and
+`lib/nela-examples.ts`:
+
+- **Spot the mistake.** Find the errors in an AI draft (a receipt sheet, an email, a schedule), with feedback on each find.
+- **Choose your path.** A realistic local-business situation ("a customer emails an angry complaint") where the student's choices lead to different outcomes.
+- **Prompt builder.** Assemble a request to an AI from building blocks and compare the results of a weak and a strong version. Responses are pre-written, so there's no AI cost and nothing unpredictable.
+- **Put it in order.** Drag the steps of a workflow into the right sequence, including where a person must check the work.
+- **Before and after.** A slider or toggle showing a task done by hand versus with AI.
+- **Quick checks.** One or two questions mid-lesson with instant explanations. They are practice only and don't count toward the badge.
+- **Try it at work.** A short assignment to do in the student's own business with a free tool. The student ticks it off when done.
+
+Tone and quality:
+- Real Louisiana small-business scenarios with named sample businesses, not generic corporate examples.
+- Progress shown per module and per course.
+- A short recap card at the end of each module.
+
+For later: a live AI practice sandbox, once costs and safety rules are worked out.
 
 ### Final assessment
 
 - **Questions:** drawn at random from a per-course question bank. Scenario items are included.
 - **Grading:** done on the server. The answer key never reaches the browser.
 - **Passing:** 80% passes.
-- **Retakes:** allowed after a short cooldown (proposed: 1 hour), with a fresh question draw each time.
+- **Retakes:** unlimited, with no waiting time (Elizabeth's decision).
+- **Keeping retakes honest without a wait** (builder's calls):
+  - Each attempt draws a fresh set of questions, and answer options are shuffled.
+  - Each course's bank holds at least three times as many questions as one exam uses, so retakes see mostly new questions.
+  - After a failed attempt the student sees their score and which topics to review, but not the correct answers. That way, retaking isn't memorizing.
 - **History:** every attempt is stored.
 
 ### Badges
