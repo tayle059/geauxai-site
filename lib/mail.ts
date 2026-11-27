@@ -89,3 +89,21 @@ export function resetPasswordEmail({ name, url }: Copy) {
     ),
   };
 }
+
+export function existingAccountEmail({ url }: { url: string }) {
+  // Sent when someone signs up with an address that already has an account. It names no account
+  // details, so it is safe even if the sign-up was not made by the address's owner.
+  return {
+    subject: 'About your Geaux AI Academy sign-up',
+    ...layout(
+      'Hi,',
+      [
+        'Someone just tried to create a Geaux AI Academy account with this email address, but one already exists.',
+        'If that was you, you can reset your password here and sign in.',
+      ],
+      url,
+      'Reset my password',
+      "If it wasn't you, you can ignore this email. Nothing about your account has changed.",
+    ),
+  };
+}

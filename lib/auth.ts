@@ -6,7 +6,7 @@ import { isAdminEmail, isLearnPublic } from '@/lib/access';
 import { getDb } from '@/lib/db/client';
 import * as schema from '@/lib/db/schema';
 import { env } from '@/lib/env';
-import { resetPasswordEmail, sendMail, verificationEmail } from '@/lib/mail';
+import { existingAccountEmail, resetPasswordEmail, sendMail, verificationEmail } from '@/lib/mail';
 
 function createAuth() {
   // Mail is deliberately not awaited: waiting on the mail server would make "this address has an
@@ -23,13 +23,27 @@ function createAuth() {
       enabled: true,
       requireEmailVerification: true,
       minPasswordLength: 10,
+      // A reset proves control of the inbox, so it must also end every session opened with the old password.
+      revokeSessionsOnPasswordReset: true,
+      // Signing up with an existing address looks like success to the caller (so addresses cannot be
+      // probed), which means the owner must be told. They get a notice with a reset path, never the
+      // chance to verify an account whose password they did not choose.
+      onExistingUserSignUp: async ({ user }) => {
+        send({
+          to: user.email,
+          ...existingAccountEmail({ url: `${env.BETTER_AUTH_URL.replace(/\/$/, '')}/account/forgot` }),
+        });
+      },
       sendResetPassword: async ({ user, url }) => {
         send({ to: user.email, ...resetPasswordEmail({ name: user.name, url }) });
       },
     },
     emailVerification: {
       sendOnSignUp: true,
-      autoSignInAfterVerification: true,
+      // Someone whose link expired gets a fresh one when they sign in with the right password.
+      sendOnSignIn: true,
+      // Deliberately no autoSignInAfterVerification: whoever clicks a verification link must still sign in
+      // with a password they know, so a squatter's pre-registered password can never hand over a session.
       sendVerificationEmail: async ({ user, url }) => {
         send({ to: user.email, ...verificationEmail({ name: user.name, url }) });
       },

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetPasswordEmail, sendMail, verificationEmail } from './mail';
+import { existingAccountEmail, resetPasswordEmail, sendMail, verificationEmail } from './mail';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -45,6 +45,12 @@ describe('email copy', () => {
   it('reset email carries the link and is signed Geaux AI', () => {
     const mail = resetPasswordEmail({ name: 'Pat', url: 'https://x.test/r' });
     expect(mail.text).toContain('https://x.test/r');
+    expect(mail.text).toMatch(/Geaux AI\s*$/);
+  });
+
+  it('existing-account notice carries the reset link, names no account and is signed Geaux AI', () => {
+    const mail = existingAccountEmail({ url: 'https://x.test/account/forgot' });
+    expect(mail.text).toContain('https://x.test/account/forgot');
     expect(mail.text).toMatch(/Geaux AI\s*$/);
   });
 });
