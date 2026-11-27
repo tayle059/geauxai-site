@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import TextUs from '@/components/TextUs';
 
 export default function NotFound() {
   return (
@@ -10,6 +11,7 @@ export default function NotFound() {
         <div className="btn-row">
           <Link className="btn btn-primary" href="/">Go home</Link>
           <Link className="btn btn-secondary" href="/contact">Contact us</Link>
+          <TextUs />
         </div>
       </div>
     </section>

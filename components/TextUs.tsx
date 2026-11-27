@@ -52,3 +52,13 @@ export default function TextUs({ variant = 'button' }: { variant?: 'button' | 'l
     </span>
   );
 }
+
+/** "Prefer to text? Text us" as one short line; renders nothing when no texting number is set. */
+export function TextUsLine({ prompt = 'Prefer to text?' }: { prompt?: string }) {
+  if (!TEXT_LINE) return null;
+  return (
+    <p className="text-us-line">
+      <span>{prompt}</span> <TextUs variant="link" />
+    </p>
+  );
+}

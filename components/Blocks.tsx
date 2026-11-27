@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Entry } from '@/lib/data';
 import { EXAMPLES, type Example, type Service } from '@/lib/site';
+import { TextUsLine } from '@/components/TextUs';
 
 export function Check() {
   return (
@@ -92,6 +93,7 @@ export function CtaBand({
         <h2 id="cta-title">{title}</h2>
         <p>{text}</p>
         <Link className="btn btn-primary btn-glow" href="/contact">Book your free consultation</Link>
+        <TextUsLine prompt="Rather text first?" />
       </div>
     </section>
   );

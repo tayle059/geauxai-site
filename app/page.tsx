@@ -4,6 +4,7 @@ import { CONSULT_NOTE, SERVICES, SITE, STEPS, TASKS } from '@/lib/site';
 import { CtaBand, PostCard, ServiceCard, firstExample } from '@/components/Blocks';
 import HeroDemo from '@/components/HeroDemo';
 import LiveDraft from '@/components/LiveDraft';
+import { TextUsLine } from '@/components/TextUs';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,7 @@ export default async function Home() {
               <Link className="btn btn-primary btn-glow" href="/contact">Book a free consultation</Link>
               <Link className="btn btn-secondary" href="#see-it">Watch AI at work</Link>
             </div>
+            <TextUsLine />
             <ul className="trust-row" aria-label="About the consultation">
               <li>Free consultation</li><li>No time limit</li><li>No obligation</li>
             </ul>

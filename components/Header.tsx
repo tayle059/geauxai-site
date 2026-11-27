@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NAV, SITE } from '@/lib/site';
+import TextUs from '@/components/TextUs';
 
 export default function Header() {
   const pathname = usePathname() ?? '/';
@@ -46,7 +47,10 @@ export default function Header() {
                 </li>
               ))}
             </ul>
-            <Link className="btn btn-primary" href="/contact">Free consultation</Link>
+            <div className="btn-row">
+              <Link className="btn btn-primary" href="/contact">Free consultation</Link>
+              <TextUs />
+            </div>
           </div>
         </nav>
       )}
