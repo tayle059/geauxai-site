@@ -1,6 +1,7 @@
 import { getPage, jsonLd, seoMetadata } from '@/lib/data';
-import { CONSULT_NOTE, SITE, TOPICS, WORKSHOPS } from '@/lib/site';
+import { CONSULT_NOTE, SITE, TEXT_LINE, TOPICS, WORKSHOPS } from '@/lib/site';
 import { PageHead } from '@/components/Blocks';
+import TextUs from '@/components/TextUs';
 import ContactForm from '@/components/ContactForm';
 import BriefWorksheet from '@/components/BriefWorksheet';
 
@@ -35,7 +36,14 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
             <p><strong>{SITE.location}</strong></p>
             <p>Workshops and reviews can run at your business in Rayville and nearby towns across Northeast Louisiana.</p>
             <p>We usually reply within one business day.</p>
-            <p className="muted">Please don’t send customer details, passwords or account numbers through this form.</p>
+            {TEXT_LINE && (
+              <div className="text-us-block">
+                <h3 style={{ fontSize: 'var(--text-body)', lineHeight: 'var(--leading-body)' }}>Prefer to text?</h3>
+                <p>Send a text with your name and a quick note, and we’ll text you back.</p>
+                <TextUs />
+              </div>
+            )}
+            <p className="muted">Please don’t send customer details, passwords or account numbers by form or text.</p>
           </aside>
         </div>
       </section>

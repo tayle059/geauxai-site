@@ -219,3 +219,11 @@ a:hover { color: var(--color-accent-1-hover); }
   .site-header, .site-footer, .no-print { display: none !important; }
   body { background: #fff; }
 }
+
+/* Text us (number revealed on tap) */
+.text-us-link { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.text-us-shown { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: var(--target-min); font-weight: 700; }
+.text-us-shown a { font-size: 1.1rem; }
+.text-us-copy { min-height: 36px; padding: 0 var(--space-2); border: var(--border-ink); border-radius: var(--radius-pill); background: transparent; color: var(--color-primary); font: inherit; font-size: var(--text-small); font-weight: 700; cursor: pointer; }
+.text-us-copy:hover { background: var(--color-primary); color: var(--color-on-primary); }
+.text-us-block { display: grid; gap: var(--space-1); justify-items: start; padding-top: var(--space-2); border-top: 1px solid var(--color-rule); }

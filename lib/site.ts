@@ -148,3 +148,8 @@ export const FAQ = [
   { q: 'Can you come to us?', a: 'Yes. Workshops and reviews can run at your business in Rayville and nearby towns. Further out? Just ask, and we’ll work it out together.' },
   { q: 'What should we bring to the free consultation?', a: 'One task your team does every week, who does it now, and what a better result would look like. The project-brief worksheet on the contact page helps you write it down.' },
 ];
+
+/** Public texting line (a Google Voice number, never the owner's personal phone). Stored encoded, as the
+ *  10 digits reversed then base64, so the number never appears in page HTML for scrapers. Empty hides the
+ *  "Text us" buttons. Encode with: node -e "console.log(btoa('3185550142'.split('').reverse().join('')))" */
+export const TEXT_LINE = 'Mzk4NjMwMzgxMw==';

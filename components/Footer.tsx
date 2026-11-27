@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { NAV, SITE } from '@/lib/site';
+import { NAV, SITE, TEXT_LINE } from '@/lib/site';
+import TextUs from '@/components/TextUs';
 
 export default function Footer() {
   return (
@@ -24,6 +25,7 @@ export default function Footer() {
             <p><strong>{SITE.location}</strong></p>
             <p style={{ marginTop: 'var(--space-1)' }}>Serving small businesses across Northeast Louisiana.</p>
             <p style={{ marginTop: 'var(--space-2)' }}><Link href="/contact">Contact us</Link></p>
+            {TEXT_LINE && <p><TextUs variant="link" /></p>}
           </div>
         </div>
         <p className="footer-small">© {new Date().getFullYear()} {SITE.name}. Every engagement starts with a free consultation. This site was designed and built with AI, the same way we help our clients work.</p>
