@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { CONTACT_FORM } from '@/lib/data';
 
 type State = { kind: 'idle' | 'sending' | 'sent' | 'error'; message?: string };
@@ -21,6 +22,7 @@ function ErrorIcon() {
 
 export default function ContactForm({ defaultSubject = '' }: { defaultSubject?: string }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -43,6 +45,7 @@ export default function ContactForm({ defaultSubject = '' }: { defaultSubject?: 
       if (json.status === 'mail_sent') {
         form.reset();
         setState({ kind: 'sent', message: 'Thanks, your message is on its way. We usually reply within one business day.' });
+        router.push('/contact/thanks');
       } else if (json.status === 'validation_failed') {
         const map: Record<string, string> = {};
         for (const f of json.invalid_fields ?? []) map[f.field] = f.message;
