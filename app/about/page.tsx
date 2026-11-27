@@ -24,7 +24,7 @@ export default async function About() {
           <div className="prose" dangerouslySetInnerHTML={{ __html: story }} />
           {page.image && (
             <div className="figure">
-              <img src={page.image.src} alt={page.image.alt} width={page.image.width} height={page.image.height} />
+              <img src={page.image.src} alt={page.image.alt} width={page.image.width} height={page.image.height} srcSet={page.image.srcSet} sizes="(min-width: 960px) 46vw, 100vw" loading="lazy" />
             </div>
           )}
         </div>

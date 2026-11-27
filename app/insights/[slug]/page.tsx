@@ -35,7 +35,7 @@ export default async function Post({ params }: Props) {
           <div className="container" style={{ maxWidth: 'calc(var(--prose-max) + 2 * var(--space-4))' }}>
             {post.image && (
               <div className="figure" style={{ marginBottom: 'var(--space-6)' }}>
-                <img src={post.image.src} alt={post.image.alt} width={post.image.width} height={post.image.height} />
+                <img src={post.image.src} alt={post.image.alt} width={post.image.width} height={post.image.height} srcSet={post.image.srcSet} sizes="(min-width: 800px) 720px, 100vw" />
               </div>
             )}
             <div className="prose" dangerouslySetInnerHTML={{ __html: post.html }} />

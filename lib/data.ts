@@ -33,7 +33,8 @@ const stripTags = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g
 export const plain = (html: string | undefined | null) => text(stripTags(String(html ?? '')));
 
 type Rendered = { rendered: string };
-type WPMedia = { source_url: string; alt_text?: string; media_details?: { width?: number; height?: number } };
+type WPSize = { source_url: string; width: number; height: number };
+type WPMedia = { source_url: string; alt_text?: string; media_details?: { width?: number; height?: number; sizes?: Record<string, WPSize> } };
 type Yoast = {
   title?: string;
   description?: string;
@@ -54,7 +55,20 @@ type WPItem = {
   _embedded?: { 'wp:featuredmedia'?: WPMedia[]; 'wp:term'?: { id: number; name: string; slug: string; taxonomy: string }[][] };
 };
 
-export type Image = { src: string; alt: string; width?: number; height?: number };
+export type Image = { src: string; alt: string; width?: number; height?: number; srcSet?: string };
+
+// Every resized copy with the same shape as the original (skips WordPress's square thumbnail crop).
+function srcSetOf(media: WPMedia): string | undefined {
+  const d = media.media_details;
+  if (!d?.width || !d?.height || !d.sizes) return undefined;
+  const ratio = d.width / d.height;
+  const list = Object.values(d.sizes)
+    .filter((s) => s.width && s.height && Math.abs(s.width / s.height - ratio) < 0.02)
+    .sort((a, b) => a.width - b.width)
+    .filter((s, i, all) => i === 0 || s.width !== all[i - 1].width)
+    .map((s) => `${s.source_url} ${s.width}w`);
+  return list.length > 1 ? list.join(', ') : undefined;
+}
 export type Entry = {
   id: number;
   slug: string;
@@ -78,7 +92,7 @@ function toEntry(item: WPItem): Entry {
     html: item.content?.rendered ?? '',
     excerpt: plain(item.excerpt?.rendered),
     image: media?.source_url
-      ? { src: media.source_url, alt: text(media.alt_text), width: media.media_details?.width, height: media.media_details?.height }
+      ? { src: media.source_url, alt: text(media.alt_text), width: media.media_details?.width, height: media.media_details?.height, srcSet: srcSetOf(media) }
       : undefined,
     categories: terms.map((t) => ({ name: text(t.name), slug: t.slug })),
     seo: item.yoast_head_json ?? {},
@@ -106,11 +120,14 @@ export async function getPost(slug: string): Promise<Entry | null> {
 const toSite = (s: string) =>
   s.replace(/https:\/\/geauxai\.tech\/cms\/(?!wp-content|wp-json|wp-includes)/g, `${SITE.url}/`).replace(/https:\/\/geauxai\.tech\/cms(?=["/]|$)/g, SITE.url);
 
+/** Branded 1200×630 card for pages that have no picture of their own. */
+export const SHARE_IMAGE = `${SITE.url}/og-default.jpg`;
+
 export function seoMetadata(entry: Entry, path: string): Metadata {
   const y = entry.seo;
   const title = text(y.title) || `${entry.title} | ${SITE.name}`;
   const description = text(y.description) || entry.excerpt;
-  const image = y.og_image?.[0]?.url ?? entry.image?.src;
+  const image = y.og_image?.[0]?.url ?? entry.image?.src ?? SHARE_IMAGE;
   const url = `${SITE.url}${path}`;
   return {
     title: { absolute: title },
@@ -123,9 +140,9 @@ export function seoMetadata(entry: Entry, path: string): Metadata {
       siteName: SITE.name,
       locale: 'en_US',
       type: path.startsWith('/insights/') ? 'article' : 'website',
-      images: image ? [{ url: image }] : undefined,
+      images: [{ url: image }],
     },
-    twitter: { card: 'summary_large_image', title, description },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
   };
 }
 

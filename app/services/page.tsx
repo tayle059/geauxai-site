@@ -20,7 +20,7 @@ export default async function Services() {
       {page.image && (
         <section className="section" style={{ paddingBottom: 0 }}>
           <div className="container figure">
-            <img src={page.image.src} alt={page.image.alt} width={page.image.width} height={page.image.height} />
+            <img src={page.image.src} alt={page.image.alt} width={page.image.width} height={page.image.height} srcSet={page.image.srcSet} sizes="(min-width: 1240px) 1200px, 100vw" />
           </div>
         </section>
       )}

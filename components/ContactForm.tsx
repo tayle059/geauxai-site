@@ -59,7 +59,8 @@ export default function ContactForm({ defaultSubject = '' }: { defaultSubject?: 
     }
   }
 
-  const field = (name: string) => (errors[name] ? { 'aria-invalid': true, 'aria-describedby': `${name}-error` } : {});
+  const field = (name: string, hint?: string) =>
+    errors[name] ? { 'aria-invalid': true, 'aria-describedby': [hint, `${name}-error`].filter(Boolean).join(' ') } : hint ? { 'aria-describedby': hint } : {};
   const err = (name: string) =>
     errors[name] ? <p className="error" id={`${name}-error`}><ErrorIcon />{errors[name]}</p> : null;
 
@@ -87,7 +88,7 @@ export default function ContactForm({ defaultSubject = '' }: { defaultSubject?: 
       <div className="field">
         <label htmlFor="your-message">What task would you like to improve?</label>
         <span className="hint" id="msg-hint">A general example is fine. Please leave out customer details.</span>
-        <textarea className="textarea" id="your-message" name="your-message" aria-describedby="msg-hint" required {...field('your-message')} />
+        <textarea className="textarea" id="your-message" name="your-message" required {...field('your-message', 'msg-hint')} />
         {err('your-message')}
       </div>
       <div className="honeypot" aria-hidden="true">

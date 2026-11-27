@@ -16,6 +16,7 @@ export default async function Examples() {
       <PageHead eyebrow="Workflow examples" title={page.title} lead={page.excerpt} />
       <section className="section">
         <div className="container" style={{ maxWidth: 960 }}>
+          <h2 className="sr-only">Try the examples</h2>
           <ExampleLab />
         </div>
       </section>

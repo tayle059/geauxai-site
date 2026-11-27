@@ -72,7 +72,7 @@ export function PostCard({ post }: { post: Entry }) {
   const date = new Date(post.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   return (
     <article className="card post-card link-card">
-      {post.image && <img src={post.image.src} alt={post.image.alt} width={post.image.width} height={post.image.height} loading="lazy" />}
+      {post.image && <img src={post.image.src} alt={post.image.alt} width={post.image.width} height={post.image.height} srcSet={post.image.srcSet} sizes="(min-width: 960px) 380px, (min-width: 720px) 50vw, 100vw" loading="lazy" />}
       <div className="post-body">
         {post.categories[0] && <span className="tab">{post.categories[0].name}</span>}
         <h3><Link href={`/insights/${post.slug}`}>{post.title}</Link></h3>

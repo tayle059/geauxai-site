@@ -37,7 +37,7 @@ export default async function Home() {
           </div>
           {home.image && (
             <div className="hero-media">
-              <img src={home.image.src} alt={home.image.alt} width={home.image.width} height={home.image.height} fetchPriority="high" />
+              <img src={home.image.src} alt={home.image.alt} width={home.image.width} height={home.image.height} srcSet={home.image.srcSet} sizes="(min-width: 960px) 46vw, 100vw" fetchPriority="high" />
               <HeroDemo />
             </div>
           )}

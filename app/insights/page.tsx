@@ -16,8 +16,9 @@ export default async function Insights({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead eyebrow="Insights" title={page.title} lead={page.excerpt} />
-      <section className="section">
+      <section className="section" aria-labelledby="posts-title">
         <div className="container">
+          <h2 id="posts-title" className="sr-only">All articles</h2>
           {posts.length ? (
             <div className="grid grid-3">
               {posts.map((p) => <PostCard key={p.id} post={p} />)}
