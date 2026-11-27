@@ -26,7 +26,10 @@ const orgLd = JSON.stringify({
   url: SITE.url,
   logo: `${SITE.url}/logo-mark.svg`,
   description: SITE.blurb,
-  areaServed: 'Northeast Louisiana',
+  areaServed: ['Ouachita', 'Richland', 'Franklin', 'Morehouse', 'Caldwell', 'West Carroll', 'East Carroll', 'Madison', 'Tensas', 'Union', 'Lincoln', 'Jackson'].map((p) => ({
+    '@type': 'AdministrativeArea',
+    name: `${p} Parish, Louisiana`,
+  })),
   founder: { '@type': 'Person', name: 'Elizabeth Taylor', jobTitle: 'Founder', image: `${SITE.url}/elizabeth-taylor.jpg` },
   address: { '@type': 'PostalAddress', addressLocality: 'Rayville', addressRegion: 'LA', addressCountry: 'US' },
 }).replace(/</g, '\\u003c');
