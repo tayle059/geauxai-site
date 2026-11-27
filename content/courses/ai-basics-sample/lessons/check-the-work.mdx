@@ -1,0 +1,38 @@
+Sample lesson. The businesses in this course are made up.
+
+Checking AI output is quick once you know what to look for. The aim is not to distrust every word. It is to find the few places where a mistake would cost you something.
+
+Ouachita Lawn Care, a made-up service in Ruston, asks an assistant to draft a seasonal letter to its customers. Before it goes out, the owner reads it with four questions in mind:
+
+- **Facts:** are the dates, prices, service areas, and phone numbers right?
+- **Promises:** does it commit the business to something it cannot deliver, such as a guarantee or a same-day visit?
+- **Fit:** does it sound like us, and is it right for these customers?
+- **Gaps:** is anything missing that a customer would need, like how to cancel?
+
+## Make checking easier
+
+Ask the assistant to mark every number, date, and claim so you can find them fast. If it states a fact you did not provide, treat that as a flag. You can also ask it, "What did you assume that I did not tell you?" Its answer will not be perfect, but it often points to a guess you would have missed.
+
+For anything with legal, tax, or safety consequences, such as a contract, a warranty, or a chemical label, the assistant can help you draft questions. It should not be the last word. Ask a qualified person.
+
+Keep the checking step, even when a draft looks great. Smooth writing is not the same as correct writing.
+
+<PutInOrder
+  prompt="Put these steps in a sensible order for reviewing an AI-drafted customer letter."
+  steps={[
+    "Read the draft once, start to finish",
+    "Check every date, price, and phone number against your records",
+    "Remove or reword any promise you cannot keep",
+    "Read it aloud to see whether it sounds like your business",
+    "Send it",
+  ]}
+/>
+
+<ChoosePath
+  scenario="The assistant's draft says Ouachita Lawn Care guarantees a visit within 24 hours of any call. You have never offered that."
+  choices={[
+    { label: "Leave it in, since customers would like it", outcome: "Now you have a promise in writing that you may not keep. A missed visit becomes a complaint.", good: false },
+    { label: "Delete the line or replace it with what you really offer", outcome: "Right. You keep the promises that match how the business runs.", good: true },
+    { label: "Ask the assistant whether the line is accurate", outcome: "The assistant cannot know your schedule. You are the only one who can confirm this.", good: false },
+  ]}
+/>

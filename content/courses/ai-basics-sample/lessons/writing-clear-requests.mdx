@@ -1,0 +1,35 @@
+Sample lesson. The businesses in this course are made up.
+
+The most common reason an AI answer disappoints is a thin request. "Write a Facebook post for my bakery" leaves the assistant to guess everything that matters.
+
+Bayou Bakery, a made-up shop in West Monroe, gets much better drafts by including four things:
+
+1. **Who it is for.** Regular customers on Facebook, mostly within a few miles.
+2. **What you want.** A short post announcing king cake season, three sentences at most.
+3. **The facts to use.** Pre-orders open Monday, pickup only, limit of ten per day. The assistant should use these and add none of its own.
+4. **How it should sound.** Friendly and plain, no exclamation points, no slang.
+
+Notice that the facts come from you. Giving the assistant the details is what keeps it from inventing them.
+
+## A simple pattern
+
+Say who the audience is, what the job is, which facts to use, and what the finished piece should look like. If the first draft is close, ask for one change at a time, such as "make it shorter" or "drop the second sentence."
+
+You can also tell the assistant what to leave out. "Do not mention prices" is a perfectly good instruction.
+
+<BeforeAfter
+  title="Same job, two requests"
+  before={{ label: "Thin request", text: "Write a post about king cakes." }}
+  after={{ label: "Clear request", text: "Write a three-sentence Facebook post for Bayou Bakery customers in West Monroe. King cake pre-orders open Monday, pickup only, limit ten a day. Friendly and plain, no exclamation points. Use only these facts." }}
+  note="The second request costs thirty extra seconds and saves several rounds of rewriting."
+/>
+
+<PromptBuilder
+  goal="Ask an assistant to draft a short text message reminding customers about a Thursday appointment."
+  parts={[
+    { label: "Audience", hint: "Who will read it?", example: "Existing patients of a small dental office" },
+    { label: "Job", hint: "What should the message do?", example: "Remind them of Thursday's appointment and ask them to reply to confirm" },
+    { label: "Facts to use", hint: "Details the assistant must not guess", example: "Twin City Dental, Thursday at 2 pm, call the front desk to change it" },
+    { label: "Tone and length", hint: "How should it sound?", example: "Polite and brief, under 30 words" },
+  ]}
+/>

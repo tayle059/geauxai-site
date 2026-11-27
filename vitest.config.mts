@@ -2,7 +2,11 @@ import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-const alias = { '@': path.resolve(import.meta.dirname) };
+// `server-only` throws outside a React server build, so tests get an empty module. The Next build is untouched.
+const alias = {
+  '@': path.resolve(import.meta.dirname),
+  'server-only': path.resolve(import.meta.dirname, 'test/empty.ts'),
+};
 
 // Node environment by default; jsdom only for component tests (*.test.tsx).
 export default defineConfig({

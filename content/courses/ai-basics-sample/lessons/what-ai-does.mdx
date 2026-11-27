@@ -1,0 +1,40 @@
+Sample lesson. The businesses in this course are made up.
+
+Most small businesses already have the kind of work an AI writing assistant handles well: first drafts, rewording, summaries, and lists. Think of the tool as a fast, well-read helper who has never set foot in your shop.
+
+Delta Hardware, a made-up store in Monroe, uses an assistant for three jobs: turning a supplier's long product notes into a short shelf-tag description, drafting replies to "do you carry this?" emails, and tidying the wording of a weekly flyer. Each job has the same shape. There is source material, the output is text, and a person reads it before it goes anywhere.
+
+## Where it helps
+
+- Drafting and rewording text you will review.
+- Summarizing long documents, emails, or notes.
+- Brainstorming names, subject lines, and questions to ask.
+- Turning rough notes into a tidy list or checklist.
+
+## Where it slips
+
+An assistant predicts likely words. It does not look things up unless it has been given a way to, and it can state a wrong price, hours, or policy in the same calm tone as a right one. It also knows nothing about your store, your customers, or this week's inventory unless you tell it.
+
+So the rule of thumb is simple. Use it for drafts you can check, and keep a person in charge of facts, prices, and promises.
+
+<QuickCheck
+  question="Delta Hardware asks an assistant for a draft reply about a special order. What is the safest way to use the result?"
+  options={[
+    "Send it as written, since the tone sounds confident",
+    "Read it, correct any prices or dates, then send it",
+    "Only use it if the assistant says it is certain",
+  ]}
+  answer={1}
+  explanation="A confident tone is not evidence. A person confirms the facts before anything goes to a customer."
+/>
+
+<SpotTheMistake
+  title="Spot the slip"
+  intro="An assistant drafted this note for a customer. Tap the parts a person should double-check."
+  text="Hi Mr. Landry, your special-order faucet arrives Tuesday and costs $84.50, tax included. We are open until 8 pm every day. Reply with any questions."
+  mistakes={[
+    { quote: "arrives Tuesday", why: "The assistant has no access to the supplier's shipping date." },
+    { quote: "$84.50, tax included", why: "Prices come from your price list, not from the assistant." },
+    { quote: "open until 8 pm every day", why: "Store hours were never given to the assistant, so this is a guess." },
+  ]}
+/>

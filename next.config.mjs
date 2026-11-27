@@ -1,3 +1,5 @@
+import createMDX from '@next/mdx';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -27,4 +29,7 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+// Lessons are MDX modules imported by the course registry, not pages, so pageExtensions stays as it is.
+const withMDX = createMDX({});
+
+export default withMDX(nextConfig);
