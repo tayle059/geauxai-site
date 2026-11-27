@@ -14,7 +14,7 @@ const decode = (enc: string) => {
 const pretty = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 const smsHref = (d: string) => `sms:+1${d}?&body=${encodeURIComponent('Hi Geaux AI, ')}`;
 
-export default function TextUs({ variant = 'button' }: { variant?: 'button' | 'link' }) {
+export default function TextUs({ variant = 'button', label = 'Text us' }: { variant?: 'button' | 'link'; label?: string }) {
   const [digits, setDigits] = useState('');
   const [copied, setCopied] = useState(false);
   if (!TEXT_LINE) return null;
@@ -39,7 +39,7 @@ export default function TextUs({ variant = 'button' }: { variant?: 'button' | 'l
   if (!digits) {
     return (
       <button type="button" className={variant === 'button' ? 'btn btn-secondary' : 'text-us-link'} onClick={reveal}>
-        Text us
+        {label}
       </button>
     );
   }

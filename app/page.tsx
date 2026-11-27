@@ -5,6 +5,7 @@ import { CtaBand, PostCard, ServiceCard, firstExample } from '@/components/Block
 import HeroDemo from '@/components/HeroDemo';
 import LiveDraft from '@/components/LiveDraft';
 import { TextUsLine } from '@/components/TextUs';
+import { FounderTeaser } from '@/components/Founder';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,6 +98,8 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      <FounderTeaser />
 
       {posts.length > 0 && (
         <section className="section band-surface" aria-labelledby="insights-title">

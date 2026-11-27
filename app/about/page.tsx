@@ -1,6 +1,7 @@
 import { getPage, jsonLd, seoMetadata } from '@/lib/data';
 import { VALUES } from '@/lib/site';
 import { CtaBand, PageHead } from '@/components/Blocks';
+import { FounderSection } from '@/components/Founder';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ export default async function About() {
   return (
     <>
       <PageHead eyebrow="About" title={page.title} lead={page.excerpt} />
-      <section className="section">
+      <FounderSection />
+      <section className="section band-surface">
         <div className="container split">
           <div className="prose" dangerouslySetInnerHTML={{ __html: story }} />
           {page.image && (
@@ -27,7 +29,7 @@ export default async function About() {
           )}
         </div>
       </section>
-      <section className="section band-surface" aria-labelledby="values-title">
+      <section className="section" aria-labelledby="values-title">
         <div className="container">
           <div className="section-head">
             <span className="eyebrow">What we believe</span>

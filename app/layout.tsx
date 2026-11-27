@@ -27,6 +27,7 @@ const orgLd = JSON.stringify({
   logo: `${SITE.url}/logo-mark.svg`,
   description: SITE.blurb,
   areaServed: 'Northeast Louisiana',
+  founder: { '@type': 'Person', name: 'Elizabeth Taylor', jobTitle: 'Founder', image: `${SITE.url}/elizabeth-taylor.jpg` },
   address: { '@type': 'PostalAddress', addressLocality: 'Rayville', addressRegion: 'LA', addressCountry: 'US' },
 }).replace(/</g, '\\u003c');
 
