@@ -24,17 +24,17 @@ So the rule of thumb is simple. Use it for drafts you can check, and keep a pers
     "Read it, correct any prices or dates, then send it",
     "Only use it if the assistant says it is certain",
   ]}
-  answer={1}
-  explanation="A confident tone is not evidence. A person confirms the facts before anything goes to a customer."
+  correct={1}
+  explain="A confident tone is not evidence. A person confirms the facts before anything goes to a customer."
 />
 
 <SpotTheMistake
-  title="Spot the slip"
-  intro="An assistant drafted this note for a customer. Tap the parts a person should double-check."
-  text="Hi Mr. Landry, your special-order faucet arrives Tuesday and costs $84.50, tax included. We are open until 8 pm every day. Reply with any questions."
-  mistakes={[
-    { quote: "arrives Tuesday", why: "The assistant has no access to the supplier's shipping date." },
-    { quote: "$84.50, tax included", why: "Prices come from your price list, not from the assistant." },
-    { quote: "open until 8 pm every day", why: "Store hours were never given to the assistant, so this is a guess." },
+  title="Spot the slip: an assistant drafted this note for a customer"
+  lines={[
+    { text: "Hi Mr. Landry," },
+    { text: "Your special-order faucet arrives Tuesday.", mistake: "The assistant has no access to the supplier's shipping date, so this is a guess." },
+    { text: "It costs $84.50, tax included.", mistake: "Prices come from your price list, not from the assistant." },
+    { text: "We are open until 8 pm every day.", mistake: "Store hours were never given to the assistant, so this is a guess." },
+    { text: "Reply with any questions." },
   ]}
 />

@@ -18,22 +18,16 @@ Replace specifics with stand-ins. "A customer in Ruston asked about a refund aft
 Offices that handle health or financial records have extra rules. If that is you, ask your compliance contact or advisor before using any AI tool with that information.
 
 <SpotTheMistake
-  title="What should not have been pasted?"
-  intro="A front-desk worker pasted this into an AI tool. Tap the parts that should have stayed out."
-  text="Please write a reminder for Marie Thibodeaux, phone 318-555-0142, who is overdue for a cleaning. Her last visit was March 3 for a root canal on tooth 14. Her insurance ID is XJ4482910."
-  mistakes={[
-    { quote: "Marie Thibodeaux, phone 318-555-0142", why: "A patient's name and phone number identify a real person." },
-    { quote: "root canal on tooth 14", why: "Treatment details are health information." },
-    { quote: "insurance ID is XJ4482910", why: "Account and insurance numbers should never go into a chat tool." },
+  title="What should not have been pasted? A front-desk worker typed this into an AI tool"
+  lines={[
+    { text: "Please write a reminder for a patient who is overdue for a cleaning." },
+    { text: "Her name is Marie Thibodeaux and her phone is 318-555-0142.", mistake: "A name and phone number identify a real person. Use a stand-in such as NAME." },
+    { text: "Her last visit was March 3 for a root canal on tooth 14.", mistake: "Treatment details are health information and should stay in your own records." },
+    { text: "Her insurance ID is XJ4482910.", mistake: "Account and insurance numbers should never go into a chat tool." },
   ]}
 />
 
 <TryAtWork
-  title="Write your own rule"
-  steps={[
-    "List three kinds of customer information your business handles.",
-    "For each one, write down whether it may go into an AI tool, and how you would replace it with a stand-in.",
-    "Turn your answers into a two-line rule you could post by the front desk.",
-  ]}
-  reflection="Who else in your business should see the rule before it goes up?"
+  id="ai-basics-info-rule"
+  task="List three kinds of customer information your business handles. For each, decide whether it may go into an AI tool and how you would replace it with a stand-in. Then turn your answers into a two-line rule you could post by the front desk."
 />

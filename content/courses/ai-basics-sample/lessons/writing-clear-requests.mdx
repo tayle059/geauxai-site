@@ -18,18 +18,32 @@ Say who the audience is, what the job is, which facts to use, and what the finis
 You can also tell the assistant what to leave out. "Do not mention prices" is a perfectly good instruction.
 
 <BeforeAfter
-  title="Same job, two requests"
-  before={{ label: "Thin request", text: "Write a post about king cakes." }}
-  after={{ label: "Clear request", text: "Write a three-sentence Facebook post for Bayou Bakery customers in West Monroe. King cake pre-orders open Monday, pickup only, limit ten a day. Friendly and plain, no exclamation points. Use only these facts." }}
-  note="The second request costs thirty extra seconds and saves several rounds of rewriting."
+  before={{ label: "Thin request", body: "Write a post about king cakes." }}
+  after={{ label: "Clear request", body: "Write a three-sentence Facebook post for Bayou Bakery customers in West Monroe. King cake pre-orders open Monday, pickup only, limit ten a day. Friendly and plain, no exclamation points. Use only these facts." }}
 />
 
 <PromptBuilder
-  goal="Ask an assistant to draft a short text message reminding customers about a Thursday appointment."
-  parts={[
-    { label: "Audience", hint: "Who will read it?", example: "Existing patients of a small dental office" },
-    { label: "Job", hint: "What should the message do?", example: "Remind them of Thursday's appointment and ask them to reply to confirm" },
-    { label: "Facts to use", hint: "Details the assistant must not guess", example: "Twin City Dental, Thursday at 2 pm, call the front desk to change it" },
-    { label: "Tone and length", hint: "How should it sound?", example: "Polite and brief, under 30 words" },
+  blocks={[
+    { id: "job", label: "The job", text: "Write a short text message reminding customers about a Thursday appointment." },
+    { id: "audience", label: "Audience", text: "The readers are existing patients of Twin City Dental, a small office in Monroe." },
+    { id: "facts", label: "Facts to use", text: "The appointment is Thursday at 2 pm. To change it, call the front desk. Use only these facts." },
+    { id: "tone", label: "Tone and length", text: "Polite and brief, under 30 words." },
+  ]}
+  results={[
+    {
+      requires: ["job"],
+      output: "Hi! This is a reminder about your upcoming appointment. Please let us know if you have any questions.",
+      note: "Generic. The assistant had to guess the day, the time, and who is writing.",
+    },
+    {
+      requires: ["job", "facts"],
+      output: "Reminder: your appointment is Thursday at 2 pm. To make a change, please call the front desk.",
+      note: "Accurate, because you supplied the facts. Add an audience and tone to make it sound like your office.",
+    },
+    {
+      requires: ["job", "audience", "facts", "tone"],
+      output: "Hello from Twin City Dental. This is a reminder of your appointment Thursday at 2 pm. To change it, please call our front desk.",
+      note: "Right facts, right voice, right length. This is the four-part request from the lesson.",
+    },
   ]}
 />

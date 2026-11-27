@@ -18,21 +18,38 @@ For anything with legal, tax, or safety consequences, such as a contract, a warr
 Keep the checking step, even when a draft looks great. Smooth writing is not the same as correct writing.
 
 <PutInOrder
-  prompt="Put these steps in a sensible order for reviewing an AI-drafted customer letter."
   steps={[
-    "Read the draft once, start to finish",
-    "Check every date, price, and phone number against your records",
-    "Remove or reword any promise you cannot keep",
-    "Read it aloud to see whether it sounds like your business",
-    "Send it",
+    { id: "read", text: "Read the draft once, start to finish", human: true },
+    { id: "facts", text: "Check every date, price, and phone number against your records", human: true },
+    { id: "promises", text: "Remove or reword any promise you cannot keep", human: true },
+    { id: "voice", text: "Read it aloud to see whether it sounds like your business", human: true },
+    { id: "send", text: "Send it" },
   ]}
 />
 
 <ChoosePath
-  scenario="The assistant's draft says Ouachita Lawn Care guarantees a visit within 24 hours of any call. You have never offered that."
-  choices={[
-    { label: "Leave it in, since customers would like it", outcome: "Now you have a promise in writing that you may not keep. A missed visit becomes a complaint.", good: false },
-    { label: "Delete the line or replace it with what you really offer", outcome: "Right. You keep the promises that match how the business runs.", good: true },
-    { label: "Ask the assistant whether the line is accurate", outcome: "The assistant cannot know your schedule. You are the only one who can confirm this.", good: false },
-  ]}
+  start="draft"
+  nodes={{
+    draft: {
+      text: "The assistant's draft letter says Ouachita Lawn Care guarantees a visit within 24 hours of any call. You have never offered that. What do you do?",
+      choices: [
+        { label: "Leave it in, since customers would like it", to: "keep" },
+        { label: "Delete the line or replace it with what you really offer", to: "fix" },
+        { label: "Ask the assistant whether the line is accurate", to: "ask" },
+      ],
+    },
+    keep: {
+      text: "Now you have a promise in writing that you may not keep. A missed visit becomes a complaint.",
+      outcome: "poor",
+    },
+    ask: {
+      text: "The assistant cannot know your schedule, so its answer is another guess. You are the only one who can confirm this.",
+      choices: [{ label: "Go back and decide for yourself", to: "draft" }],
+      outcome: "okay",
+    },
+    fix: {
+      text: "You keep only the promises that match how the business actually runs. The letter is ready to send.",
+      outcome: "good",
+    },
+  }}
 />
