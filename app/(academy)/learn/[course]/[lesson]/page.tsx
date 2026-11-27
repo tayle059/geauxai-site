@@ -5,6 +5,7 @@ import { requireAcademy } from '@/lib/visibility';
 import { getLesson } from '@/lib/learn/catalog';
 import { hasAccess } from '@/lib/learn/enrollment';
 import { buildProgress, completedLessonSlugs } from '@/lib/learn/progress';
+import FinalExamLink from '@/components/academy/FinalExamLink';
 import LessonNav from '@/components/academy/LessonNav';
 import ModuleVideo from '@/components/academy/ModuleVideo';
 import ProgressBar from '@/components/academy/ProgressBar';
@@ -77,6 +78,7 @@ export default async function LessonPage({ params }: { params: Promise<{ course:
 
         <aside className="lesson-aside" aria-label="Course outline and progress">
           <ProgressBar pct={progress.pct} label={`${progress.done} of ${progress.total} lessons complete`} />
+          <FinalExamLink courseSlug={course.slug} allDone={progress.allDone} />
           <LessonNav course={course} currentLesson={lesson.slug} completed={[...completed]} modules={progress.modules} />
         </aside>
       </div>
