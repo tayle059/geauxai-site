@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { env } from '@/lib/env';
-import { isLearnPublic, type Viewer } from '@/lib/access';
+import { getViewer, isLearnPublic, type Viewer } from '@/lib/access';
 
 /** Name of the http-only cookie that lets a holder of the preview key reach the sign-in pages. */
 export const PREVIEW_COOKIE = 'geaux_preview';
@@ -17,7 +17,11 @@ function safeEqual(a: string, b: string): boolean {
 
 /** Who may see the academy itself: everyone once public, otherwise only a verified admin. */
 export function canSeeAcademy(viewer: Viewer | null): boolean {
-  return isLearnPublic() || viewer?.isAdmin === true;
+  try {
+    return isLearnPublic() || viewer?.isAdmin === true;
+  } catch (error) {
+    return failClosed('canSeeAcademy', error);
+  }
 }
 
 /**
@@ -27,7 +31,30 @@ export function canSeeAcademy(viewer: Viewer | null): boolean {
 export function canSeeAuthPages(viewer: Viewer | null, previewCookie?: string): boolean {
   if (canSeeAcademy(viewer)) return true;
   if (!previewCookie) return false;
-  return safeEqual(previewCookie, previewCookieValue());
+  try {
+    return safeEqual(previewCookie, previewCookieValue());
+  } catch (error) {
+    return failClosed('canSeeAuthPages', error);
+  }
+}
+
+/**
+ * A hidden area must never reveal itself through an error page: when the environment or the
+ * session store cannot be read, the answer is "not visible". Logs the error (never a secret).
+ */
+export function failClosed(where: string, error: unknown): false {
+  console.error(`[academy gate] ${where} failed closed:`, error instanceof Error ? error.message : 'unknown error');
+  return false;
+}
+
+/** The current viewer, or null when signed out or when the session cannot be read (fails closed). */
+export async function getViewerOrNull(): Promise<Viewer | null> {
+  try {
+    return await getViewer();
+  } catch (error) {
+    failClosed('getViewer', error);
+    return null;
+  }
 }
 
 /** The preview cookie's value: HMAC-SHA256 of PREVIEW_KEY, keyed with BETTER_AUTH_SECRET, in hex. */
@@ -38,6 +65,10 @@ export function previewCookieValue(): string {
 /** True when `key` is exactly PREVIEW_KEY. Compared in constant time via equal-length digests. */
 export function isPreviewKeyValid(key: string | null | undefined): boolean {
   if (!key) return false;
-  const digest = (value: string) => createHmac('sha256', 'preview-key-compare').update(value).digest('hex');
-  return safeEqual(digest(key), digest(env.PREVIEW_KEY));
+  try {
+    const digest = (value: string) => createHmac('sha256', 'preview-key-compare').update(value).digest('hex');
+    return safeEqual(digest(key), digest(env.PREVIEW_KEY));
+  } catch (error) {
+    return failClosed('isPreviewKeyValid', error);
+  }
 }

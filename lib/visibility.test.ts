@@ -88,3 +88,19 @@ describe('isPreviewKeyValid', () => {
     expect(isPreviewKeyValid(undefined)).toBe(false);
   });
 });
+
+describe('fails closed', () => {
+  it('a missing required env var hides everything instead of throwing', () => {
+    stubEnv();
+    vi.stubEnv('PREVIEW_KEY', ''); // blank counts as unset, so env validation throws
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => canSeeAuthPages(null, 'x')).not.toThrow();
+    expect(canSeeAuthPages(null, 'x')).toBe(false);
+    expect(canSeeAcademy(null)).toBe(false);
+    expect(canSeeAcademy(admin)).toBe(false);
+    expect(isPreviewKeyValid('x')).toBe(false);
+    expect(spy).toHaveBeenCalled();
+    expect(spy.mock.calls.flat().join(' ')).not.toContain('preview-key-123');
+    spy.mockRestore();
+  });
+});
