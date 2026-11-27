@@ -1,13 +1,16 @@
-import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import type { Metadata } from 'next';
-import { canSeeAcademy, getViewerOrNull } from '@/lib/visibility';
+import { requireAcademy } from '@/lib/visibility';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-/** Hidden until launch: anyone but a verified admin gets the site's normal 404. */
+/**
+ * Hidden until launch: anyone but a verified admin gets the site's normal 404. This is the
+ * second layer; every page.tsx also calls requireAcademy(), because a forged RSC request can
+ * skip layouts.
+ */
 export default async function AcademyLayout({ children }: { children: React.ReactNode }) {
   await connection(); // per-request: the gate reads the environment and the session, never prerendered
-  if (!canSeeAcademy(null) && !canSeeAcademy(await getViewerOrNull())) notFound();
+  await requireAcademy();
   return <>{children}</>;
 }

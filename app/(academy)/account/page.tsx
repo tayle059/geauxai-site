@@ -1,4 +1,7 @@
-export default function AccountPage() {
+import { requireAcademy } from '@/lib/visibility';
+
+export default async function AccountPage() {
+  await requireAcademy();
   return (
     <section className="section">
       <div className="container prose">

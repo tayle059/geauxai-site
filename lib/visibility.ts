@@ -1,4 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
 import { env } from '@/lib/env';
 import { getViewer, isLearnPublic, type Viewer } from '@/lib/access';
 
@@ -72,3 +75,26 @@ export function isPreviewKeyValid(key: string | null | undefined): boolean {
     return failClosed('isPreviewKeyValid', error);
   }
 }
+
+/**
+ * Page-level guard for everything under app/(academy). Layout gates alone are not enough: a
+ * forged RSC request can make Next render only the page segment and skip its layouts, so every
+ * page.tsx calls this first. Returns the viewer (null when signed out). Calls notFound() (the
+ * site's normal 404) when the visitor may not see the academy; that call sits outside any
+ * try/catch on purpose, since notFound() works by throwing.
+ */
+export const requireAcademy = cache(async (): Promise<Viewer | null> => {
+  const viewer = await getViewerOrNull();
+  const allowed = canSeeAcademy(viewer);
+  if (!allowed) notFound();
+  return viewer;
+});
+
+/** Page-level guard for app/(academy-auth): admins, everyone once public, or a valid preview cookie. */
+export const requireAuthPages = cache(async (): Promise<Viewer | null> => {
+  const preview = (await cookies()).get(PREVIEW_COOKIE)?.value;
+  const viewer = await getViewerOrNull();
+  const allowed = canSeeAuthPages(viewer, preview);
+  if (!allowed) notFound();
+  return viewer;
+});

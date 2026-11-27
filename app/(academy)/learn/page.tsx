@@ -1,4 +1,7 @@
-export default function LearnPage() {
+import { requireAcademy } from '@/lib/visibility';
+
+export default async function LearnPage() {
+  await requireAcademy();
   return (
     <section className="section">
       <div className="container prose">

@@ -1,4 +1,7 @@
-export default function SignInPage() {
+import { requireAuthPages } from '@/lib/visibility';
+
+export default async function SignInPage() {
+  await requireAuthPages();
   return (
     <section className="section">
       <div className="container prose">
