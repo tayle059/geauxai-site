@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   datetime,
   index,
@@ -7,6 +8,7 @@ import {
   json,
   mysqlTable,
   primaryKey,
+  text,
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
@@ -17,8 +19,93 @@ export type DrawnQuestion = { qid: string; order: number[] };
 const now = () => sql`CURRENT_TIMESTAMP(3)`;
 const createdAt = (name: string) => datetime(name, { mode: 'date', fsp: 3 }).notNull().default(now());
 
-// Better Auth's own tables (user, session, account, verification) are added in Task 3.
-// userId columns hold Better Auth user ids (strings up to 36 chars).
+// Better Auth's own tables (user, session, account, verification, rateLimit). Shapes follow what
+// `@better-auth/cli generate` emits for the mysql drizzle adapter (TS keys camelCase, columns snake_case);
+// the Better Auth drizzle adapter looks tables and fields up by their TS key. Better Auth sets the
+// timestamps itself, the DB defaults are only a fallback. Ids are strings up to 36 chars, which is
+// what the userId columns of the academy tables below hold.
+
+export const user = mysqlTable('user', {
+  id: varchar('id', { length: 36 }).primaryKey(),
+  name: varchar('name', { length: 255 }).notNull(),
+  email: varchar('email', { length: 255 }).notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  createdAt: createdAt('created_at'),
+  updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
+    .notNull()
+    .default(now())
+    .$onUpdate(() => new Date()),
+});
+
+export const session = mysqlTable(
+  'session',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    expiresAt: datetime('expires_at', { mode: 'date', fsp: 3 }).notNull(),
+    token: varchar('token', { length: 255 }).notNull().unique(),
+    createdAt: createdAt('created_at'),
+    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
+      .notNull()
+      .default(now())
+      .$onUpdate(() => new Date()),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('session_user_id_idx').on(t.userId)],
+);
+
+export const account = mysqlTable(
+  'account',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    accountId: varchar('account_id', { length: 255 }).notNull(),
+    providerId: varchar('provider_id', { length: 255 }).notNull(),
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: datetime('access_token_expires_at', { mode: 'date', fsp: 3 }),
+    refreshTokenExpiresAt: datetime('refresh_token_expires_at', { mode: 'date', fsp: 3 }),
+    scope: text('scope'),
+    password: text('password'),
+    createdAt: createdAt('created_at'),
+    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
+      .notNull()
+      .default(now())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('account_user_id_idx').on(t.userId)],
+);
+
+export const verification = mysqlTable(
+  'verification',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    identifier: varchar('identifier', { length: 255 }).notNull(),
+    value: text('value').notNull(),
+    expiresAt: datetime('expires_at', { mode: 'date', fsp: 3 }).notNull(),
+    createdAt: createdAt('created_at'),
+    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 })
+      .notNull()
+      .default(now())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('verification_identifier_idx').on(t.identifier)],
+);
+
+/** Better Auth's database-backed rate limiter (`rateLimit.storage: 'database'`). */
+export const rateLimit = mysqlTable('rate_limit', {
+  id: varchar('id', { length: 36 }).primaryKey(),
+  key: varchar('key', { length: 255 }).notNull().unique(),
+  count: int('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});
 
 export const orders = mysqlTable(
   'orders',

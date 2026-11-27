@@ -1,0 +1,50 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetPasswordEmail, sendMail, verificationEmail } from './mail';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+function stubEnv(overrides: Record<string, string>) {
+  const base: Record<string, string> = {
+    DATABASE_URL: 'mysql://root@127.0.0.1:3306/academy',
+    BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
+    BETTER_AUTH_URL: 'http://localhost:3000',
+    STRIPE_SECRET_KEY: 'sk_test_x',
+    STRIPE_WEBHOOK_SECRET: 'whsec_x',
+    BUNNY_LIBRARY_ID: '1',
+    BUNNY_TOKEN_KEY: 'k',
+    ADMIN_EMAILS: 'owner@geauxai.tech',
+    PREVIEW_KEY: 'p',
+    SMTP_HOST: '',
+  };
+  for (const [key, value] of Object.entries({ ...base, ...overrides })) vi.stubEnv(key, value);
+}
+
+describe('sendMail', () => {
+  it('logs the email, including its link, when SMTP_HOST is unset outside production', async () => {
+    stubEnv({ NODE_ENV: 'test' });
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    await sendMail({ to: 'a@b.c', subject: 'Hi', text: 'Go to https://example.com/x', html: '<p>hi</p>' });
+    const printed = log.mock.calls.flat().join('\n');
+    expect(printed).toContain('a@b.c');
+    expect(printed).toContain('https://example.com/x');
+  });
+});
+
+describe('email copy', () => {
+  it('verification email carries the link, is signed Geaux AI and escapes the name', () => {
+    const mail = verificationEmail({ name: '<b>Pat</b>', url: 'https://x.test/v?a=1&b=2' });
+    expect(mail.text).toContain('https://x.test/v?a=1&b=2');
+    expect(mail.text).toMatch(/Geaux AI\s*$/);
+    expect(mail.html).toContain('https://x.test/v?a=1&amp;b=2');
+    expect(mail.html).not.toContain('<b>Pat</b>');
+  });
+
+  it('reset email carries the link and is signed Geaux AI', () => {
+    const mail = resetPasswordEmail({ name: 'Pat', url: 'https://x.test/r' });
+    expect(mail.text).toContain('https://x.test/r');
+    expect(mail.text).toMatch(/Geaux AI\s*$/);
+  });
+});
