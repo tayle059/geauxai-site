@@ -57,17 +57,24 @@ function layout(greeting: string, lines: string[], url: string, button: string, 
   return { text, html };
 }
 
-/** The first word of a name, for a friendly greeting. */
-function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? '';
+/** A first name we are willing to print: 1 to 30 letters, apostrophes or hyphens, nothing else. */
+const SAFE_FIRST_NAME = /^[\p{L}'’-]{1,30}$/u;
+
+/**
+ * "Hi Pat," when the account name starts with a plain first name, otherwise just "Hi,". Anyone can
+ * type any name at sign-up, so a name is only echoed into the email when it cannot carry a link,
+ * an address or markup (no dots, slashes, digits, @ or punctuation beyond ' and -).
+ */
+export function greeting(name: string): string {
+  const first = (name ?? '').normalize('NFC').trim().split(/\s+/)[0] ?? '';
+  return SAFE_FIRST_NAME.test(first) ? `Hi ${first},` : 'Hi,';
 }
 
 export function verificationEmail({ name, url }: Copy) {
-  const who = firstName(name);
   return {
     subject: 'Confirm your email for Geaux AI Academy',
     ...layout(
-      who ? `Hi ${who},` : 'Hi,',
+      greeting(name),
       ['Thanks for creating an account with Geaux AI Academy. Please confirm your email address to finish setting up.'],
       url,
       'Confirm my email',
@@ -77,11 +84,10 @@ export function verificationEmail({ name, url }: Copy) {
 }
 
 export function resetPasswordEmail({ name, url }: Copy) {
-  const who = firstName(name);
   return {
     subject: 'Reset your Geaux AI Academy password',
     ...layout(
-      who ? `Hi ${who},` : 'Hi,',
+      greeting(name),
       ['We got a request to reset your Geaux AI Academy password. Use the link below to choose a new one. It expires in an hour.'],
       url,
       'Choose a new password',

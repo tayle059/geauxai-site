@@ -22,6 +22,10 @@ const schema = z
     BUNNY_LIBRARY_ID: required,
     BUNNY_TOKEN_KEY: required,
     ADMIN_EMAILS: required,
+    // The header Better Auth reads the client IP from, for rate limiting (default x-forwarded-for).
+    AUTH_IP_HEADER: z.string().optional(),
+    // Comma-separated reverse-proxy IPs or CIDR ranges, so a multi-hop forwarded header can be read.
+    AUTH_TRUSTED_PROXIES: z.string().optional(),
     PREVIEW_KEY: required,
     LEARN_PUBLIC: z.string().default('false'),
     // Set to "true" at launch and never unset: badge pages stay verifiable even if LEARN_PUBLIC is later switched off.

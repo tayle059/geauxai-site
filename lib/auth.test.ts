@@ -155,3 +155,22 @@ describe('accounts', () => {
     await expect(auth.api.signInEmail({ body: { email: ADMIN, password: 'a-brand-new-password' } })).resolves.toBeTruthy();
   });
 });
+
+describe('rate limits', () => {
+  // Through the HTTP handler, as a browser would call it: the limiter keys on the client IP header.
+  const resetRequest = (ip: string) =>
+    auth.handler(
+      new Request('http://localhost:3000/api/auth/request-password-reset', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', 'x-forwarded-for': ip },
+        body: JSON.stringify({ email: 'nobody@example.com', redirectTo: '/account/reset' }),
+      }),
+    );
+
+  it('allows five password-reset requests an hour per client IP, then answers 429', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await resetRequest('203.0.113.7')).status);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    expect((await resetRequest('203.0.113.8')).status).toBe(200); // another client is unaffected
+  });
+});

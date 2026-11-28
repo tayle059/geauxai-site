@@ -8,6 +8,30 @@ import * as schema from '@/lib/db/schema';
 import { env } from '@/lib/env';
 import { existingAccountEmail, resetPasswordEmail, sendMail, verificationEmail } from '@/lib/mail';
 
+/**
+ * Stricter limits for the endpoints that send email or test a password, per client IP. Keys are
+ * Better Auth paths relative to /api/auth; windows are in seconds.
+ */
+export const AUTH_RATE_LIMIT_RULES = {
+  '/sign-up/email': { window: 60 * 60, max: 5 },
+  '/request-password-reset': { window: 60 * 60, max: 5 },
+  '/send-verification-email': { window: 60 * 60, max: 5 },
+  '/sign-in/email': { window: 10 * 60, max: 10 },
+} as const;
+
+/**
+ * Where Better Auth finds the client IP for rate limiting: AUTH_IP_HEADER (default x-forwarded-for)
+ * and, when set, the AUTH_TRUSTED_PROXIES whose hops it may skip in a multi-address header.
+ */
+export function authIpAddressOptions(): { ipAddressHeaders: string[]; trustedProxies?: string[] } {
+  const header = (env.AUTH_IP_HEADER ?? '').trim().toLowerCase() || 'x-forwarded-for';
+  const proxies = (env.AUTH_TRUSTED_PROXIES ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return { ipAddressHeaders: [header], ...(proxies.length ? { trustedProxies: proxies } : {}) };
+}
+
 function createAuth() {
   // Mail is deliberately not awaited: waiting on the mail server would make "this address has an
   // account" visible from response times. Failures are logged instead of surfacing to the caller.
@@ -48,7 +72,8 @@ function createAuth() {
         send({ to: user.email, ...verificationEmail({ name: user.name, url }) });
       },
     },
-    rateLimit: { enabled: true, storage: 'database' },
+    rateLimit: { enabled: true, storage: 'database', customRules: { ...AUTH_RATE_LIMIT_RULES } },
+    advanced: { ipAddress: authIpAddressOptions() },
     databaseHooks: {
       user: {
         create: {

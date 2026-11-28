@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existingAccountEmail, resetPasswordEmail, sendMail, verificationEmail } from './mail';
+import { existingAccountEmail, greeting, resetPasswordEmail, sendMail, verificationEmail } from './mail';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -52,5 +52,47 @@ describe('email copy', () => {
     const mail = existingAccountEmail({ url: 'https://x.test/account/forgot' });
     expect(mail.text).toContain('https://x.test/account/forgot');
     expect(mail.text).toMatch(/Geaux AI\s*$/);
+  });
+});
+
+describe('greeting', () => {
+  it('greets by a plain first name, including accents, apostrophes and hyphens', () => {
+    expect(greeting('Pat Lee')).toBe('Hi Pat,');
+    expect(greeting('  José  Martínez ')).toBe('Hi José,');
+    expect(greeting("O'Neil")).toBe("Hi O'Neil,");
+    expect(greeting('D\u2019Angelo Smith')).toBe('Hi D\u2019Angelo,');
+    expect(greeting('Mary-Kate')).toBe('Hi Mary-Kate,');
+    expect(greeting('Zoë')).toBe('Hi Zoë,');
+    expect(greeting('Zoe\u0308')).toBe('Hi Zo\u00eb,'); // decomposed accent, normalised first
+    expect(greeting('x'.repeat(30))).toBe(`Hi ${'x'.repeat(30)},`);
+  });
+
+  it('falls back to "Hi," for anything that could carry a link, an address or markup', () => {
+    for (const name of [
+      '',
+      '   ',
+      'evil.com',
+      'www.evil.com Pat',
+      'https://evil.test',
+      'http://x',
+      'pat@example.com',
+      '<b>Pat</b>',
+      'Pat!',
+      'R2D2',
+      'Pat,',
+      'Click:here',
+      'x'.repeat(31),
+      'evil\u3002com', // ideographic full stop
+    ]) {
+      expect(greeting(name), JSON.stringify(name)).toBe('Hi,');
+    }
+  });
+
+  it('is what the verification and reset emails use', () => {
+    expect(verificationEmail({ name: 'Visit evil.com now', url: 'https://x.test/v' }).text.startsWith('Hi Visit,')).toBe(true);
+    const mail = resetPasswordEmail({ name: 'evil.com', url: 'https://x.test/r' });
+    expect(mail.text.startsWith('Hi,\n')).toBe(true);
+    expect(mail.text).not.toContain('evil.com');
+    expect(mail.html).not.toContain('evil.com');
   });
 });
