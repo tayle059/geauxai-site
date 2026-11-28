@@ -36,13 +36,15 @@ const orgLd = JSON.stringify({
 }).replace(/</g, '\\u003c');
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Read the switch directly (not through lib/env or lib/access) so the public chrome never touches auth or the database.
+  const showCourses = process.env.LEARN_PUBLIC === 'true';
   return (
     <html lang="en">
       <body>
         <a className="skip-link" href="#main">Skip to content</a>
-        <Header />
+        <Header showCourses={showCourses} />
         <main id="main">{children}</main>
-        <Footer />
+        <Footer showCourses={showCourses} />
         <Motion />
         <GoogleTag />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgLd }} />

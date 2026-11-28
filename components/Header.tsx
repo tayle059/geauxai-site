@@ -2,13 +2,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { NAV, SITE } from '@/lib/site';
+import { navItems, SITE } from '@/lib/site';
 import TextUs from '@/components/TextUs';
 
-export default function Header() {
+export default function Header({ showCourses = false }: { showCourses?: boolean }) {
   const pathname = usePathname() ?? '/';
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
+  const items = navItems(showCourses);
   const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined);
 
   return (
@@ -20,7 +21,7 @@ export default function Header() {
         </Link>
         <nav className="nav-inline" aria-label="Main">
           <ul>
-            {NAV.map((item) => (
+            {items.map((item) => (
               <li key={item.href}>
                 <Link className="nav-link" href={item.href} aria-current={current(item.href)}>{item.label}</Link>
               </li>
@@ -41,7 +42,7 @@ export default function Header() {
         <nav id="mobile-menu" className="menu-panel" aria-label="Main">
           <div className="container">
             <ul>
-              {NAV.map((item) => (
+              {items.map((item) => (
                 <li key={item.href}>
                   <Link className="nav-link" href={item.href} aria-current={current(item.href)}>{item.label}</Link>
                 </li>

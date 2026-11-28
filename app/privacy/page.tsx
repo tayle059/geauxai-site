@@ -12,6 +12,8 @@ export const metadata: Metadata = {
 const UPDATED = 'November 27, 2026';
 
 export default function Privacy() {
+  // Read directly, not via lib/access or lib/env: those validate the whole environment and would throw in a no-env build.
+  const showAcademy = process.env.LEARN_PUBLIC === 'true';
   return (
     <>
       <PageHead eyebrow="Privacy" title="Privacy policy" lead={`Plain-language answers about what this website collects and why. Last updated ${UPDATED}.`} />
@@ -61,6 +63,46 @@ export default function Privacy() {
                 <a href="https://myadcenter.google.com/" rel="noopener noreferrer">Google My Ad Center</a> settings, or block
                 cookies in your browser.
               </p>
+            </>
+          )}
+
+          {showAcademy && (
+            <>
+              <h2>Accounts and course purchases</h2>
+              <p>
+                <em>Added November 28, 2026.</em> This section applies if you create an account or buy a course from
+                Geaux AI Academy.
+              </p>
+              <ul>
+                <li>
+                  <strong>Your account.</strong> Your name, your email address and your password. We store the password
+                  only in hashed form, so we can’t read it.
+                </li>
+                <li>
+                  <strong>Progress and exam attempts.</strong> Which lessons you have finished, and your final exam
+                  attempts and scores, so you can pick up where you left off.
+                </li>
+                <li>
+                  <strong>Badges.</strong> When you pass a final exam you earn a badge. Badges are public by design: anyone
+                  with a badge’s share link can see it. The name shown is the one on your account when the badge was
+                  issued.
+                </li>
+                <li>
+                  <strong>Payments.</strong> Payments are processed by Stripe. We never see your full card number. We
+                  receive receipts and payment status.
+                </li>
+                <li>
+                  <strong>Course videos.</strong> Videos are delivered by Bunny Stream.
+                </li>
+                <li>
+                  <strong>Hosting and email.</strong> The academy runs on Hostinger, which also sends our account emails,
+                  such as email verification and password resets.
+                </li>
+                <li>
+                  <strong>Deleting your data.</strong> You can ask us to delete your account and the data tied to it
+                  through the <Link href="/contact">contact page</Link>.
+                </li>
+              </ul>
             </>
           )}
 

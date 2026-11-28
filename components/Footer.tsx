@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { NAV, SITE, TEXT_LINE } from '@/lib/site';
+import { navItems, SITE, TEXT_LINE } from '@/lib/site';
 import TextUs from '@/components/TextUs';
 
-export default function Footer() {
+export default function Footer({ showCourses = false }: { showCourses?: boolean }) {
+  const items = navItems(showCourses);
   return (
     <footer className="site-footer">
       <div className="container">
@@ -16,7 +17,7 @@ export default function Footer() {
           </div>
           <nav aria-label="Footer">
             <ul>
-              {NAV.map((item) => (
+              {items.map((item) => (
                 <li key={item.href}><Link href={item.href}>{item.label}</Link></li>
               ))}
             </ul>

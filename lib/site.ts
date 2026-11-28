@@ -20,6 +20,14 @@ export const NAV = [
   { href: '/contact', label: 'Contact' },
 ];
 
+// Nav with the Academy entry placed right after Services. Callers pass a server-computed boolean
+// (app/layout.tsx reads LEARN_PUBLIC), so Header and Footer stay free of auth and database imports.
+export function navItems(showCourses: boolean) {
+  if (!showCourses) return NAV;
+  const at = NAV.findIndex((item) => item.href === '/services') + 1;
+  return [...NAV.slice(0, at), { href: '/learn', label: 'Courses' }, ...NAV.slice(at)];
+}
+
 export type Service = {
   id: 'workshop' | 'review' | 'pilot';
   tab: string;
