@@ -8,11 +8,16 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   compCourse: vi.fn(),
   revokeBadgeAction: vi.fn(),
+  lookupBadgeForRevoke: vi.fn(),
 }));
 
 vi.mock('@/lib/auth-client', () => ({ authClient: { updateUser: mocks.updateUser, signOut: mocks.signOut } }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
-vi.mock('@/lib/learn/admin-actions', () => ({ compCourse: mocks.compCourse, revokeBadgeAction: mocks.revokeBadgeAction }));
+vi.mock('@/lib/learn/admin-actions', () => ({
+  compCourse: mocks.compCourse,
+  revokeBadgeAction: mocks.revokeBadgeAction,
+  lookupBadgeForRevoke: mocks.lookupBadgeForRevoke,
+}));
 
 import { CompForm, RevokeBadgeForm } from './AdminForms';
 import NameForm from './NameForm';
@@ -137,22 +142,54 @@ describe('admin forms', () => {
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
-  it('RevokeBadgeForm sends id and reason, and shows errors from the server or a failed call', async () => {
-    mocks.revokeBadgeAction.mockResolvedValueOnce({ ok: false, error: 'A badge id is 22 letters and numbers.' });
+  it('RevokeBadgeForm looks the badge up first and revokes only after the admin confirms the name and course', async () => {
+    const ID = 'AbCdEfGhIjKlMnOpQrStUv';
+    mocks.lookupBadgeForRevoke.mockResolvedValueOnce({ ok: false, error: 'A badge id is 22 letters and numbers.' });
     render(<RevokeBadgeForm />);
     fireEvent.change(screen.getByLabelText('Badge id'), { target: { value: 'abc' } });
-    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Issued in error' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke badge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Find badge' }));
     await screen.findByText('A badge id is 22 letters and numbers.');
-    expect(mocks.revokeBadgeAction).toHaveBeenCalledWith('abc', 'Issued in error');
+    expect(mocks.lookupBadgeForRevoke).toHaveBeenCalledWith('abc');
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+
+    mocks.lookupBadgeForRevoke.mockRejectedValueOnce(new Error('boom'));
+    fireEvent.click(screen.getByRole('button', { name: 'Find badge' }));
+    await screen.findByText('Something went wrong. Please try again.');
+
+    mocks.lookupBadgeForRevoke.mockResolvedValueOnce({ ok: true, badgeId: ID, displayName: 'Pat Lee', courseTitle: 'AI Basics' });
+    fireEvent.change(screen.getByLabelText('Badge id'), { target: { value: ` ${ID} ` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find badge' }));
+    await screen.findByText('Revoke Pat Lee’s badge for AI Basics?');
+    // Nothing is revoked until the admin confirms.
+    expect(mocks.revokeBadgeAction).not.toHaveBeenCalled();
+
+    // Cancel goes back to the id step without revoking.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Badge id')).toBeTruthy();
+    expect(mocks.revokeBadgeAction).not.toHaveBeenCalled();
+
+    mocks.lookupBadgeForRevoke.mockResolvedValueOnce({ ok: true, badgeId: ID, displayName: 'Pat Lee', courseTitle: 'AI Basics' });
+    fireEvent.change(screen.getByLabelText('Badge id'), { target: { value: ID } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find badge' }));
+    await screen.findByText('Revoke Pat Lee’s badge for AI Basics?');
+
+    mocks.revokeBadgeAction.mockResolvedValueOnce({ ok: false, error: 'Give a reason (1 to 200 characters).' });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Issued in error' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
+    await screen.findByText('Give a reason (1 to 200 characters).');
+    // The server checks the id it was shown, not whatever is typed later.
+    expect(mocks.revokeBadgeAction).toHaveBeenCalledWith(ID, 'Issued in error');
+    expect(mocks.refresh).not.toHaveBeenCalled();
 
     mocks.revokeBadgeAction.mockRejectedValueOnce(new Error('boom'));
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke badge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
     await screen.findByText('Something went wrong. Please try again.');
 
     mocks.revokeBadgeAction.mockResolvedValueOnce({ ok: true, message: 'Badge revoked.' });
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke badge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }));
     await screen.findByText('Badge revoked.');
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    // Back to the first step for the next one.
+    expect(screen.getByLabelText('Badge id')).toBeTruthy();
   });
 });

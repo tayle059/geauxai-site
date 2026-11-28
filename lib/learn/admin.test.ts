@@ -210,6 +210,35 @@ describe('revokeBadgeAction', () => {
   });
 });
 
+describe('lookupBadgeForRevoke', () => {
+  it('shows whose badge it is and for which course, and changes nothing', async () => {
+    await addUser('look-u1', 'look1@example.com');
+    const id = await addBadge('look-u1', 'fixture');
+    expect(await actions.lookupBadgeForRevoke(` ${id} `)).toEqual({ ok: true, badgeId: id, displayName: 'Name look-u1', courseTitle: 'Fixture Course' });
+    const [badge] = await db().select().from(schema.badges).where(eq(schema.badges.id, id));
+    expect(badge.revokedAt).toBeNull();
+  });
+
+  it('says plainly when the id is malformed, unknown or already revoked', async () => {
+    expect(await actions.lookupBadgeForRevoke('short')).toEqual({ ok: false, error: 'A badge id is 22 letters and numbers.' });
+    expect(await actions.lookupBadgeForRevoke(7 as unknown as string)).toMatchObject({ ok: false });
+    expect(await actions.lookupBadgeForRevoke('Z'.repeat(22))).toEqual({ ok: false, error: 'No badge with that id.' });
+    await addUser('look-u2', 'look2@example.com');
+    const id = await addBadge('look-u2', 'fixture');
+    await actions.revokeBadgeAction(id, 'test');
+    expect(await actions.lookupBadgeForRevoke(id)).toEqual({ ok: false, error: 'That badge is already revoked.' });
+  });
+
+  it('is refused to anyone but an admin', async () => {
+    await addUser('look-u3', 'look3@example.com');
+    const id = await addBadge('look-u3', 'fixture');
+    for (const who of [null, viewer('stu-look')]) {
+      currentViewer = who;
+      expect(await actions.lookupBadgeForRevoke(id)).toEqual({ ok: false, error: 'Not allowed.' });
+    }
+  });
+});
+
 describe('admin lists', () => {
   const insertOrder = (over: Partial<typeof schema.orders.$inferInsert> & { id: string }) =>
     db()

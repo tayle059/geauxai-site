@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { user } from '@/lib/db/schema';
 import { canSeeAcademy, getViewerOrNull } from '@/lib/visibility';
-import { BADGE_ID_PATTERN, revokeBadge } from '@/lib/learn/badges';
+import { BADGE_ID_PATTERN, getBadge, isRevoked, revokeBadge } from '@/lib/learn/badges';
 import { getCourse } from '@/lib/learn/catalog';
 import { grantComp } from '@/lib/learn/orders';
 
@@ -44,6 +44,25 @@ export async function compCourse(email: string, courseSlug: string): Promise<Adm
 
   await grantComp(account.id, course.slug);
   return { ok: true, message: `Gave ${account.name} (${account.email}) free access to ${course.title}.` };
+}
+
+/** What the revoke form shows before the admin confirms: whose badge, for which course. */
+export type BadgeLookupResult = { ok: true; badgeId: string; displayName: string; courseTitle: string } | { ok: false; error: string };
+
+/**
+ * First step of revoking: finds an active badge by id so the admin can confirm they have the right
+ * one. Changes nothing. The revoke action below still validates everything again.
+ */
+export async function lookupBadgeForRevoke(badgeId: string): Promise<BadgeLookupResult> {
+  const refuse = (error: string): BadgeLookupResult => ({ ok: false, error });
+  if (!(await requireAdmin())) return refuse('Not allowed.');
+
+  const id = typeof badgeId === 'string' ? badgeId.trim() : '';
+  if (!BADGE_ID_PATTERN.test(id)) return refuse('A badge id is 22 letters and numbers.');
+  const found = await getBadge(id);
+  if (!found) return refuse('No badge with that id.');
+  if (isRevoked(found.badge)) return refuse('That badge is already revoked.');
+  return { ok: true, badgeId: found.badge.id, displayName: found.badge.displayName, courseTitle: found.course.title };
 }
 
 /** Revokes a badge by id. The reason is kept for admins and never shown publicly. */
