@@ -76,7 +76,8 @@ export default function Privacy() {
               <ul>
                 <li>
                   <strong>Your account.</strong> Your name, your email address and your password. We store the password
-                  only in hashed form, so we can’t read it.
+                  only in hashed form, so we can’t read it. Signing in uses a session cookie that the site needs in order
+                  to work; we don’t use it for advertising.
                 </li>
                 <li>
                   <strong>Progress and exam attempts.</strong> Which lessons you have finished, and your final exam
@@ -111,10 +112,15 @@ export default function Privacy() {
             <li>To reply to you and set up a consultation if you want one.</li>
             <li>To do the work you ask us to do.</li>
             <li>To keep the website secure and working.</li>
+            {showAcademy && (
+              <li>To run your account, deliver courses, track your progress, grade exams and issue badges.</li>
+            )}
           </ul>
           <p>
             We don’t sell or rent your information, and we don’t add you to a mailing list without asking. We share it
-            only with the services that run this site and our email (Hostinger), or when the law requires it.
+            only with the services that run this site and our email (Hostinger
+            {showAcademy ? ', plus Stripe for payments and Bunny Stream for course video' : ''}), or when the law requires
+            it.
           </p>
 
           <h2>How long we keep it</h2>
@@ -122,6 +128,13 @@ export default function Privacy() {
             Messages stay in our business email for as long as they are useful for working with you, and we delete them
             on request. The contact form itself does not store copies on the website.
           </p>
+          {showAcademy && (
+            <p>
+              Account details, progress, exam attempts and orders are kept while your account exists, and order records
+              are kept as long as tax and accounting rules require. A badge stays verifiable at its share link unless we
+              revoke it. You can ask us to delete your account through the <Link href="/contact">contact page</Link>.
+            </p>
+          )}
 
           <h2>Your choices</h2>
           <p>
