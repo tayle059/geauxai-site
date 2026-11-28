@@ -1,0 +1,71 @@
+import { isPreviewCookieValid, previewKeyMatches } from '@/lib/preview-cookie';
+
+// The request-level gate that proxy.ts applies before any academy route renders. It is pure (the
+// caller passes the request facts and process.env) and imports nothing from lib/auth, lib/db,
+// lib/access, lib/env or lib/visibility, so the proxy never touches the database or the full
+// environment contract. The page guards in lib/visibility.ts stay as the second layer.
+
+/** The variables the gate reads. Anything missing fails closed. */
+export type GateEnv = {
+  LEARN_PUBLIC?: string;
+  LEARN_LAUNCHED?: string;
+  PREVIEW_KEY?: string;
+  BETTER_AUTH_SECRET?: string;
+};
+
+export type GateRequest = {
+  method: string;
+  pathname: string;
+  /** The `key` query parameter, for /api/preview. */
+  previewKeyParam?: string | null;
+  /** The geaux_preview cookie, if sent. */
+  previewCookie?: string;
+};
+
+/** `pass` lets the request through; `not-found` rewrites it to a path that does not exist. */
+export type GateDecision = 'pass' | 'not-found';
+
+/** Paths proxy.ts runs on. Kept here so the tests can check the decision covers each of them. */
+export const GATED_PREFIXES = ['/learn', '/account', '/badges', '/terms', '/api/auth', '/api/preview', '/api/stripe/webhook'] as const;
+
+const normalise = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+
+/**
+ * Email-link callbacks stay reachable while the academy is hidden: the one-time token in the link
+ * is the guard (the same rule the auth route applies).
+ */
+function isEmailLinkCallback(method: string, path: string): boolean {
+  if (method !== 'GET') return false;
+  return path === '/api/auth/verify-email' || path.startsWith('/api/auth/reset-password/');
+}
+
+/**
+ * What the proxy does with one request.
+ *
+ * Always (hidden or public), so these endpoints answer an unknown request exactly like an unknown
+ * route: the Stripe webhook only exists for POST, and /api/preview only for GET with the right key.
+ *
+ * While LEARN_PUBLIC is not exactly "true": badge pages pass once LEARN_LAUNCHED is "true", the
+ * email-link callbacks pass, and everything else needs a valid preview cookie (admins always hold
+ * one, since it is how they reach sign-in). Missing PREVIEW_KEY or BETTER_AUTH_SECRET fails closed.
+ */
+export function gateDecision(request: GateRequest, env: GateEnv): GateDecision {
+  const path = normalise(request.pathname);
+  const method = request.method.toUpperCase();
+
+  if (path === '/api/stripe/webhook') return method === 'POST' ? 'pass' : 'not-found';
+  if (path === '/api/preview') {
+    return method === 'GET' && previewKeyMatches(request.previewKeyParam, env.PREVIEW_KEY) ? 'pass' : 'not-found';
+  }
+
+  if (env.LEARN_PUBLIC === 'true') return 'pass';
+  if (under(path, '/badges') && env.LEARN_LAUNCHED === 'true') return 'pass';
+  if (isEmailLinkCallback(method, path)) return 'pass';
+  try {
+    return isPreviewCookieValid(request.previewCookie, env.PREVIEW_KEY, env.BETTER_AUTH_SECRET) ? 'pass' : 'not-found';
+  } catch {
+    return 'not-found';
+  }
+}

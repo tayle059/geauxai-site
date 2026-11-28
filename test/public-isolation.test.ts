@@ -5,18 +5,32 @@ import { describe, expect, it } from 'vitest';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const EXTENSIONS = ['.ts', '.tsx'];
 
-// Existing public pages and the shared chrome must never pull in auth, database or access code,
-// so a database outage can only break academy routes.
+// Existing public pages, the shared chrome and the request proxy must never pull in auth, database,
+// access, visibility or env-contract code, so a database outage (or a missing variable) can only
+// break academy routes, and the proxy never needs more than the few variables it reads itself.
 const ENTRIES = [
   'app/layout.tsx',
   'app/page.tsx',
   'app/about/page.tsx',
+  'app/services/page.tsx',
+  'app/examples/page.tsx',
+  'app/insights/page.tsx',
+  'app/insights/[slug]/page.tsx',
   'app/contact/page.tsx',
+  'app/privacy/page.tsx',
+  'app/not-found.tsx',
   'components/Header.tsx',
   'components/Footer.tsx',
+  'proxy.ts',
 ];
 
-const FORBIDDEN = [/^lib\/auth(\.|\/|$)/, /^lib\/db(\/|$)/, /^lib\/access(\.|\/|$)/];
+const FORBIDDEN = [
+  /^lib\/auth(\.|\/|$)/,
+  /^lib\/db(\/|$)/,
+  /^lib\/access(\.|\/|$)/,
+  /^lib\/visibility(\.|\/|$)/,
+  /^lib\/env(\.|\/|$)/,
+];
 
 const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
 
@@ -59,6 +73,7 @@ describe('public pages stay isolated from academy code', () => {
 
   it('walks a real module graph', () => {
     expect(graph.has('components/Header.tsx')).toBe(true);
+    expect(graph.has('lib/hidden-gate.ts')).toBe(true); // reached through proxy.ts
     expect(graph.size).toBeGreaterThan(ENTRIES.length);
   });
 

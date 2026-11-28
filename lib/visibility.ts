@@ -1,22 +1,14 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { env } from '@/lib/env';
 import { getViewer, isLearnPublic, type Viewer } from '@/lib/access';
+import { PREVIEW_COOKIE, previewCookieFor, previewKeyMatches, safeEqual } from '@/lib/preview-cookie';
 
-/** Name of the http-only cookie that lets a holder of the preview key reach the sign-in pages. */
-export const PREVIEW_COOKIE = 'geaux_preview';
+export { PREVIEW_COOKIE };
 
 /** 30 days, in seconds. */
 export const PREVIEW_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
-
-/** Constant-time string comparison (equal-length buffers, as timingSafeEqual requires). */
-function safeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
 
 /** Who may see the academy itself: everyone once public, otherwise only a verified admin. */
 export function canSeeAcademy(viewer: Viewer | null): boolean {
@@ -60,17 +52,19 @@ export async function getViewerOrNull(): Promise<Viewer | null> {
   }
 }
 
-/** The preview cookie's value: HMAC-SHA256 of PREVIEW_KEY, keyed with BETTER_AUTH_SECRET, in hex. */
+/**
+ * The preview cookie's value: HMAC-SHA256 of PREVIEW_KEY, keyed with BETTER_AUTH_SECRET, in hex. The
+ * same helper backs proxy.ts, so the request gate and the page guards always agree.
+ */
 export function previewCookieValue(): string {
-  return createHmac('sha256', env.BETTER_AUTH_SECRET).update(env.PREVIEW_KEY).digest('hex');
+  return previewCookieFor(env.PREVIEW_KEY, env.BETTER_AUTH_SECRET);
 }
 
 /** True when `key` is exactly PREVIEW_KEY. Compared in constant time via equal-length digests. */
 export function isPreviewKeyValid(key: string | null | undefined): boolean {
   if (!key) return false;
   try {
-    const digest = (value: string) => createHmac('sha256', 'preview-key-compare').update(value).digest('hex');
-    return safeEqual(digest(key), digest(env.PREVIEW_KEY));
+    return previewKeyMatches(key, env.PREVIEW_KEY);
   } catch (error) {
     return failClosed('isPreviewKeyValid', error);
   }
