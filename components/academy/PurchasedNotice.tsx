@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import AutoRefresh from './AutoRefresh';
 
 /**
  * Shown on the dashboard after Stripe sends the buyer back with `?purchased=<slug>`. `course` is the
@@ -14,10 +15,13 @@ export default function PurchasedNotice({ course, enrolled }: { course?: { slug:
       </p>
     );
   }
+  // Waiting on the webhook: the page re-checks itself every few seconds, and the link stays for anyone
+  // whose wait outlasts the automatic refreshes.
   return (
     <p className="status account-notice" role="status">
-      Your payment is being confirmed &mdash; this page will update in a moment.{' '}
+      Your payment is being confirmed. This page updates automatically.{' '}
       <Link href={`/account?purchased=${encodeURIComponent(course.slug)}`}>Refresh</Link>
+      <AutoRefresh />
     </p>
   );
 }

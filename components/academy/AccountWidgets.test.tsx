@@ -38,8 +38,55 @@ describe('PurchasedNotice', () => {
 
   it('says the payment is being confirmed, with a refresh link, while the webhook has not run yet', () => {
     render(<PurchasedNotice course={course} enrolled={false} />);
-    expect(screen.getByRole('status').textContent).toContain('Your payment is being confirmed — this page will update in a moment.');
+    expect(screen.getByRole('status').textContent).toContain('Your payment is being confirmed. This page updates automatically.');
     expect(screen.getByRole('link', { name: 'Refresh' }).getAttribute('href')).toBe('/account?purchased=ai-basics');
+  });
+
+  describe('while pending', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('refreshes the page every 3 seconds, at most 10 times', () => {
+      render(<PurchasedNotice course={course} enrolled={false} />);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2999);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(mocks.refresh).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(27_000);
+      expect(mocks.refresh).toHaveBeenCalledTimes(10);
+      vi.advanceTimersByTime(60_000);
+      expect(mocks.refresh).toHaveBeenCalledTimes(10);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('cleans up its timer when the notice goes away', () => {
+      const cleared = vi.spyOn(globalThis, 'clearInterval');
+      const { rerender, unmount } = render(<PurchasedNotice course={course} enrolled={false} />);
+      vi.advanceTimersByTime(3000);
+      expect(mocks.refresh).toHaveBeenCalledTimes(1);
+      // Confirmed: the notice switches to the enrolled message and stops refreshing.
+      rerender(<PurchasedNotice course={course} enrolled />);
+      expect(cleared).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(30_000);
+      expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+      // Leaving the page mid-wait stops it too.
+      rerender(<PurchasedNotice course={course} enrolled={false} />);
+      vi.advanceTimersByTime(3000);
+      expect(mocks.refresh).toHaveBeenCalledTimes(2);
+      unmount();
+      expect(cleared).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(30_000);
+      expect(mocks.refresh).toHaveBeenCalledTimes(2);
+      cleared.mockRestore();
+    });
+
+    it('never refreshes once enrolled', () => {
+      render(<PurchasedNotice course={course} enrolled />);
+      vi.advanceTimersByTime(60_000);
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
   });
 
   it('renders nothing when the slug names no course', () => {
