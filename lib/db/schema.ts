@@ -184,7 +184,11 @@ export const badges = mysqlTable(
     revokedAt: datetime('revoked_at', { mode: 'date', fsp: 3 }),
     revokedReason: varchar('revoked_reason', { length: 500 }),
   },
-  (t) => [index('badges_user_id_idx').on(t.userId)],
+  (t) => [
+    index('badges_user_id_idx').on(t.userId),
+    // One badge per student per course: issueBadge relies on this to be race-safe.
+    uniqueIndex('badges_user_course_uq').on(t.userId, t.courseSlug),
+  ],
 );
 
 /** Stripe event ids already handled, so webhook retries are idempotent. */

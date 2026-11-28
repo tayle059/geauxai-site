@@ -1,0 +1,1 @@
+ALTER TABLE `badges` ADD CONSTRAINT `badges_user_course_uq` UNIQUE(`user_id`,`course_slug`);
