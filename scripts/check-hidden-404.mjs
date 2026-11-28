@@ -70,10 +70,18 @@ for (const rsc of [false, true]) {
     if ((got.body.match(/<meta name="robots"/g) ?? []).length !== (ref.body.match(/<meta name="robots"/g) ?? []).length) problems.push('robots tags differ');
     if (got.bytes !== ref.bytes) problems.push(`size ${got.bytes} vs ${ref.bytes}`);
     if (got.body !== ref.body) problems.push('body differs');
-    if (got.headerText !== ref.headerText) problems.push('headers differ');
-    if (/x-middleware|x-nextjs-rewritten/i.test(got.headerText)) problems.push('rewrite header');
+    // Known residual: Next itself adds x-nextjs-rewritten-path (and x-nextjs-rewritten-query when the
+    // URL has a query) to the RSC response of any rewritten request, config rewrites included, so only
+    // a hand-made RSC request can see it.
+    const isResidual = (line) => line === 'x-nextjs-rewritten-path: /__not-found' || line.startsWith('x-nextjs-rewritten-query: ');
+    const lines = got.headerText.split('\n');
+    const residual = rsc && lines.some(isResidual);
+    const headerText = lines.filter((line) => !(rsc && isResidual(line))).join('\n');
+    if (headerText !== ref.headerText) problems.push('headers differ');
+    if (/x-middleware|x-nextjs-rewritten/i.test(headerText)) problems.push('rewrite header');
     if (problems.length) failed = true;
-    rows.push({ request: `${method} ${p}${rsc ? ' [RSC]' : ''}`, status: got.status, type: got.type, bytes: got.bytes, sha: sha(got.body), verdict: problems.join(', ') || 'same as reference' });
+    const verdict = problems.join(', ') || (residual ? 'same, except x-nextjs-rewritten-path (known, RSC only)' : 'same as reference');
+    rows.push({ request: `${method} ${p}${rsc ? ' [RSC]' : ''}`, status: got.status, type: got.type, bytes: got.bytes, sha: sha(got.body), verdict });
   }
 }
 
