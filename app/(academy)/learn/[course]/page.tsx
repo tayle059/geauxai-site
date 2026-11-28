@@ -40,6 +40,7 @@ export default async function CoursePage({ params, searchParams }: Props) {
   const owned = viewer ? await hasAccess(viewer, course.slug) : false;
   const completed = viewer && owned ? await completedLessonSlugs(viewer.id, course.slug) : new Set<string>();
   const progress = buildProgress(course, completed);
+  // Undefined only for a course with no lessons yet: the page then says so instead of linking nowhere.
   const continueTo = progress.nextLesson ?? lessons[0];
   const hours = course.hours === 1 ? '1 hour' : `${course.hours} hours`;
 
@@ -76,9 +77,13 @@ export default async function CoursePage({ params, searchParams }: Props) {
               {owned ? (
                 <>
                   <ProgressBar pct={progress.pct} label={`${progress.done} of ${progress.total} lessons complete`} />
-                  <Link className="btn btn-primary" href={`/learn/${course.slug}/${continueTo.slug}`}>
-                    Continue
-                  </Link>
+                  {continueTo ? (
+                    <Link className="btn btn-primary" href={`/learn/${course.slug}/${continueTo.slug}`}>
+                      Continue
+                    </Link>
+                  ) : (
+                    <p className="buy-note">Lessons are on the way. Check back soon.</p>
+                  )}
                   {progress.allDone && (
                     <div className="exam-callout">
                       <p className="buy-note">Every lesson is done. Take the final exam to finish the course.</p>
@@ -105,13 +110,22 @@ export default async function CoursePage({ params, searchParams }: Props) {
                       <span>Lessons</span> <strong>{lessons.length}</strong>
                     </li>
                   </ul>
-                  <form method="post" action={`/learn/${course.slug}/buy`}>
-                    <button type="submit" className="btn btn-primary">
-                      Buy course &mdash; {formatPrice(course.priceCents)}
-                    </button>
-                  </form>
-                  <CheckoutNotice checkout={checkout} />
-                  {!viewer && <p className="buy-note">You will sign in or create an account before you pay.</p>}
+                  {lessons.length === 0 ? (
+                    <p className="buy-note">Lessons are on the way. Check back soon.</p>
+                  ) : (
+                    <>
+                      <form method="post" action={`/learn/${course.slug}/buy`}>
+                        <button type="submit" className="btn btn-primary">
+                          Buy course &mdash; {formatPrice(course.priceCents)}
+                        </button>
+                      </form>
+                      <p className="buy-note">
+                        By buying, you agree to the <Link href="/terms">Terms of sale</Link>.
+                      </p>
+                      <CheckoutNotice checkout={checkout} />
+                      {!viewer && <p className="buy-note">You will sign in or create an account before you pay.</p>}
+                    </>
+                  )}
                 </>
               )}
             </div>

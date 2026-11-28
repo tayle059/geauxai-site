@@ -5,7 +5,8 @@ import { requireAcademy } from '@/lib/visibility';
 import { SITE } from '@/lib/site';
 
 // Static title only: no generateMetadata, so nothing here can run before the visibility guard. noindex comes from the group layout.
-export const metadata: Metadata = { title: 'Terms of sale | Geaux AI' };
+// Absolute, so the root layout's "%s | Geaux AI" template does not add the site name a second time.
+export const metadata: Metadata = { title: { absolute: 'Terms of sale | Geaux AI' } };
 
 // Owner to confirm before launch. Edit the refund wording here; it is shown in the Refunds section below.
 const REFUND_POLICY =
