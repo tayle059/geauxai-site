@@ -186,12 +186,12 @@ describe('linkedInAddUrl', () => {
     expect(params.get('organizationName')).toBe('Geaux AI');
     expect(params.get('issueYear')).toBe('2026');
     expect(params.get('issueMonth')).toBe('11');
-    expect(params.get('certUrl')).toBe(`https://geauxai.tech/badges/${id}`);
+    expect(params.get('certUrl')).toBe(`https://geauxaiacademy.com/badges/${id}`);
     expect(params.get('certId')).toBe(id);
     // Encoded on the wire: spaces as %20 (never raw), ampersands as %26, the URL's slashes as %2F.
     expect(url).toContain('name=AI%20for%20the%20Front%20Desk%20%26%20Back%20Office');
     expect(url).toContain('organizationName=Geaux%20AI');
-    expect(url).toContain(`certUrl=https%3A%2F%2Fgeauxai.tech%2Fbadges%2F${id}`);
+    expect(url).toContain(`certUrl=https%3A%2F%2Fgeauxaiacademy.com%2Fbadges%2F${id}`);
     expect(url).not.toContain(' ');
     expect(url).not.toContain('+');
   });

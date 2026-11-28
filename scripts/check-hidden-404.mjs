@@ -21,6 +21,12 @@ const academyCss = fs.existsSync(cssDir)
   : [];
 
 const ACADEMY = [
+  ['GET', '/'],
+  ['GET', '/privacy'],
+  ['GET', '/robots.txt'],
+  ['GET', '/sitemap.xml'],
+  ['GET', '/%6cearn'],
+  ['GET', '/api/stripe/%77ebhook'],
   ['GET', '/learn'],
   ['GET', '/learn/ai-basics-sample'],
   ['GET', '/learn/ai-basics-sample/exam'],
@@ -77,7 +83,9 @@ for (const rsc of [false, true]) {
     const lines = got.headerText.split('\n');
     const residual = rsc && lines.some(isResidual);
     const headerText = lines.filter((line) => !(rsc && isResidual(line))).join('\n');
-    if (headerText !== ref.headerText) problems.push('headers differ');
+    // The academy owns its whole domain, so unknown paths go through the same rewrite and carry the same residual.
+    const refHeaders = ref.headerText.split('\n').filter((line) => !(rsc && isResidual(line))).join('\n');
+    if (headerText !== refHeaders) problems.push('headers differ');
     if (/x-middleware|x-nextjs-rewritten/i.test(headerText)) problems.push('rewrite header');
     if (problems.length) failed = true;
     const verdict = problems.join(', ') || (residual ? 'same, except x-nextjs-rewritten-path (known, RSC only)' : 'same as reference');

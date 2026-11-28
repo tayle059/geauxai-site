@@ -109,6 +109,6 @@ describe('page generateMetadata', () => {
 describe('terms page', () => {
   it('has an absolute title, so the site name is not added twice', async () => {
     const { metadata } = await import('@/app/(academy)/terms/page');
-    expect(metadata.title).toEqual({ absolute: 'Terms of sale | Geaux AI' });
+    expect(metadata.title).toEqual({ absolute: 'Terms of sale | Geaux AI Academy' });
   });
 });

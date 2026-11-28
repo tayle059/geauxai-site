@@ -1,12 +1,11 @@
-import Link from 'next/link';
 import type { Metadata } from 'next';
-import { PageHead } from '@/components/Blocks';
+import { PageHead } from '@/components/academy/PageHead';
 import { requireAcademy } from '@/lib/visibility';
-import { SITE } from '@/lib/site';
+import { ACADEMY, PARENT } from '@/lib/academy';
 
 // Static title only: no generateMetadata, so nothing here can run before the visibility guard. noindex comes from the group layout.
 // Absolute, so the root layout's "%s | Geaux AI" template does not add the site name a second time.
-export const metadata: Metadata = { title: { absolute: 'Terms of sale | Geaux AI' } };
+export const metadata: Metadata = { title: { absolute: `Terms of sale | ${ACADEMY.name}` } };
 
 // Owner to confirm before launch. Edit the refund wording here; it is shown in the Refunds section below.
 const REFUND_POLICY =
@@ -50,7 +49,7 @@ export default async function TermsPage() {
 
           <h2>Badges</h2>
           <p>
-            We issue a {SITE.name} badge when you pass a course’s final exam. We may revoke a badge if a payment is
+            We issue a {PARENT.name} badge when you pass a course’s final exam. We may revoke a badge if a payment is
             charged back or if we find that the exam was passed dishonestly.
           </p>
 
@@ -70,7 +69,7 @@ export default async function TermsPage() {
 
           <h2>Contact</h2>
           <p>
-            Questions about an order, a refund or these terms? Use the <Link href="/contact">contact page</Link>.
+            Questions about an order, a refund or these terms? Use the <a href={PARENT.contactUrl}>contact page</a>.
           </p>
 
           <h2>Governing law</h2>

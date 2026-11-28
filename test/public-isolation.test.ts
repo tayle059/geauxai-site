@@ -5,22 +5,17 @@ import { describe, expect, it } from 'vitest';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const EXTENSIONS = ['.ts', '.tsx'];
 
-// Existing public pages, the shared chrome and the request proxy must never pull in auth, database,
+// The shared chrome, the 404 and error pages, robots, the sitemap and the request proxy must never pull in auth, database,
 // access, visibility or env-contract code, so a database outage (or a missing variable) can only
 // break academy routes, and the proxy never needs more than the few variables it reads itself.
 const ENTRIES = [
   'app/layout.tsx',
-  'app/page.tsx',
-  'app/about/page.tsx',
-  'app/services/page.tsx',
-  'app/examples/page.tsx',
-  'app/insights/page.tsx',
-  'app/insights/[slug]/page.tsx',
-  'app/contact/page.tsx',
-  'app/privacy/page.tsx',
   'app/not-found.tsx',
-  'components/Header.tsx',
-  'components/Footer.tsx',
+  'app/error.tsx',
+  'app/robots.ts',
+  'app/sitemap.ts',
+  'components/academy/SiteHeader.tsx',
+  'components/academy/SiteFooter.tsx',
   'proxy.ts',
 ];
 
@@ -72,7 +67,8 @@ describe('public pages stay isolated from academy code', () => {
   const graph = walk(ENTRIES);
 
   it('walks a real module graph', () => {
-    expect(graph.has('components/Header.tsx')).toBe(true);
+    expect(graph.has('components/academy/SiteHeader.tsx')).toBe(true);
+    expect(graph.has('lib/academy.ts')).toBe(true); // reached through the header
     expect(graph.has('lib/hidden-gate.ts')).toBe(true); // reached through proxy.ts
     expect(graph.size).toBeGreaterThan(ENTRIES.length);
   });

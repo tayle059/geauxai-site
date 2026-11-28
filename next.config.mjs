@@ -7,15 +7,9 @@ import createMDX from '@next/mdx';
 // matcher; lib/hidden-gate.test.ts checks all three.
 const GATE_HEADER = 'x-geaux-gate';
 const NOT_FOUND_PATH = '/__not-found';
-const GATED_PATHS = [
-  '/learn/:path*',
-  '/account/:path*',
-  '/badges/:path*',
-  '/terms',
-  '/api/auth/:path*',
-  '/api/preview',
-  '/api/stripe/webhook',
-];
+// The academy has its own domain, so marked requests on any path go to the 404. A catch-all also means
+// no other spelling of a path (for example a percent-encoded one) can slip past the rewrite.
+const REWRITE_SOURCE = '/:path*';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -24,19 +18,19 @@ const nextConfig = {
   reactStrictMode: true,
   async rewrites() {
     return {
-      beforeFiles: GATED_PATHS.map((source) => ({
-        source,
-        has: [{ type: 'header', key: GATE_HEADER, value: 'closed' }],
-        destination: NOT_FOUND_PATH,
-      })),
+      beforeFiles: [
+        {
+          source: REWRITE_SOURCE,
+          has: [{ type: 'header', key: GATE_HEADER, value: 'closed' }],
+          destination: NOT_FOUND_PATH,
+        },
+      ],
     };
   },
-  // There are no set prices any more; old links land on the free consultation.
   async redirects() {
     return [
-      { source: '/pricing', destination: '/contact', permanent: true },
-      // www.geauxai.tech serves the same pages; send it to the main address so Google sees one site.
-      { source: '/:path*', has: [{ type: 'host', value: 'www.geauxai.tech' }], destination: 'https://geauxai.tech/:path*', permanent: true },
+      // www serves the same pages; send it to the main address so Google sees one site.
+      { source: '/:path*', has: [{ type: 'host', value: 'www.geauxaiacademy.com' }], destination: 'https://geauxaiacademy.com/:path*', permanent: true },
     ];
   },
   async headers() {

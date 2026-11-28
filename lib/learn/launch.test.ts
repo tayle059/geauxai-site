@@ -4,7 +4,7 @@ const getCourses = vi.fn();
 vi.mock('@/lib/learn/catalog', () => ({ getCourses: (...args: unknown[]) => getCourses(...args) }));
 
 import { academySitemapEntries } from './launch';
-import { SITE } from '@/lib/site';
+import { ACADEMY } from '@/lib/academy';
 
 const published = { slug: 'ai-basics', draft: false };
 const draft = { slug: 'secret-draft', draft: true };
@@ -35,7 +35,7 @@ describe('academySitemapEntries', () => {
   it('sitemap lists learn and non-draft courses when public', () => {
     vi.stubEnv('LEARN_PUBLIC', 'true');
     const entries = academySitemapEntries();
-    expect(entries.map((e) => e.url)).toEqual([`${SITE.url}/learn`, `${SITE.url}/learn/ai-basics`]);
+    expect(entries.map((e) => e.url)).toEqual([`${ACADEMY.url}/learn`, `${ACADEMY.url}/learn/ai-basics`]);
     for (const e of entries) {
       expect(e.priority).toBe(0.7);
       expect(e.changeFrequency).toBe('monthly');

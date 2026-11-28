@@ -38,14 +38,8 @@ export function proxy(request: NextRequest): NextResponse {
   return NextResponse.next({ request: { headers } });
 }
 
+// Every path except the files the 404 page needs. Must stay a literal: Next reads it at build time.
+// lib/hidden-gate.ts (PROXY_MATCHER) holds the same pattern, and a test keeps the two equal.
 export const config = {
-  matcher: [
-    '/learn/:path*',
-    '/account/:path*',
-    '/badges/:path*',
-    '/terms',
-    '/api/auth/:path*',
-    '/api/preview',
-    '/api/stripe/webhook',
-  ],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|apple-icon.png|logo-mark.svg).*)'],
 };

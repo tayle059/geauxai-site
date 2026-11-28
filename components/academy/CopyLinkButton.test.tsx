@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CopyLinkButton from './CopyLinkButton';
 
-const URL_TO_COPY = 'https://geauxai.tech/badges/AbCdEfGhIjKlMnOpQrStUv';
+const URL_TO_COPY = 'https://geauxaiacademy.com/badges/AbCdEfGhIjKlMnOpQrStUv';
 
 afterEach(() => {
   cleanup();

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { SITE } from '@/lib/site';
+import { ACADEMY } from '@/lib/academy';
 import { getCourses } from '@/lib/learn/catalog';
 
 /**
@@ -13,7 +13,7 @@ export function academySitemapEntries(): MetadataRoute.Sitemap {
   try {
     const entries = [{ slug: '' }, ...getCourses({ includeDrafts: false })];
     return entries.map(({ slug }) => ({
-      url: `${SITE.url}/learn${slug ? `/${slug}` : ''}`,
+      url: `${ACADEMY.url}/learn${slug ? `/${slug}` : ''}`,
       changeFrequency: 'monthly' as const,
       priority: 0.7,
     }));

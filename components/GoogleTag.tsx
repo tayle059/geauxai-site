@@ -1,7 +1,7 @@
 import Script from 'next/script';
-import { GOOGLE_TAG_ID } from '@/lib/site';
+import { GOOGLE_TAG_ID } from '@/lib/academy';
 
-/** Google tag for Google Ads conversion tracking. Renders nothing until GOOGLE_TAG_ID is set in lib/site.ts. */
+/** Google tag for Google Ads conversion tracking. Renders nothing until GOOGLE_TAG_ID is set in lib/academy.ts. */
 export default function GoogleTag() {
   if (!GOOGLE_TAG_ID) return null;
   return (

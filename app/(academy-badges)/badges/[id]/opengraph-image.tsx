@@ -169,7 +169,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           >
             {course.title}
           </div>
-          <div style={{ display: 'flex', marginTop: 36, fontSize: 24, color: MUTED }}>geauxai.tech</div>
+          <div style={{ display: 'flex', marginTop: 36, fontSize: 24, color: MUTED }}>geauxaiacademy.com</div>
         </div>
       </div>
     ),

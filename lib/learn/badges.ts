@@ -4,14 +4,15 @@ import { getDb } from '@/lib/db/client';
 import { badges } from '@/lib/db/schema';
 import { getCourse } from '@/lib/learn/catalog';
 import type { Course } from '@/lib/learn/types';
+import { ACADEMY, PARENT } from '@/lib/academy';
 
 export type Badge = typeof badges.$inferSelect;
 
 /** The public home of every badge; the verification page and LinkedIn both point here. */
-export const BADGE_SITE_URL = 'https://geauxai.tech';
+export const BADGE_SITE_URL = ACADEMY.url;
 
 /** The issuer shown on every badge and on LinkedIn. */
-export const BADGE_ISSUER = 'Geaux AI';
+export const BADGE_ISSUER = PARENT.name;
 
 /** Badges are dated in the practice's home time zone, not UTC. */
 export const BADGE_TIME_ZONE = 'America/Chicago';

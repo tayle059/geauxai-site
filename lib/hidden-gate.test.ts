@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GATE_HEADER, gateDecision, GATED_PREFIXES, NOT_FOUND_PATH, type GateEnv, type GateRequest } from './hidden-gate';
+import { GATE_HEADER, gateDecision, NOT_FOUND_PATH, PROXY_MATCHER, REWRITE_SOURCE, type GateEnv, type GateRequest } from './hidden-gate';
 import { previewCookieFor } from './preview-cookie';
 
 const SECRET = 'test-secret-test-secret-test-secret';
@@ -13,6 +13,12 @@ const COOKIE = previewCookieFor(KEY, SECRET);
 const get = (pathname: string, extra: Partial<GateRequest> = {}): GateRequest => ({ method: 'GET', pathname, ...extra });
 
 const ACADEMY_PATHS = [
+  '/',
+  '/privacy',
+  '/nope',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/%6cearn',
   '/learn',
   '/learn/',
   '/learn/ai-basics-sample',
@@ -106,27 +112,33 @@ describe('endpoints that answer like an unknown route (hidden or public)', () =>
 describe('proxy.ts and next.config.mjs together', () => {
   const ROOT = path.resolve(import.meta.dirname, '..');
   const source = fs.readFileSync(path.join(ROOT, 'proxy.ts'), 'utf8');
-  const matcher = (prefix: string) =>
-    prefix === '/terms' || prefix === '/api/preview' || prefix === '/api/stripe/webhook' ? prefix : `${prefix}/:path*`;
 
-  it('the proxy runs on every gated path', async () => {
+  it('the proxy runs on every path except the files the 404 page needs', async () => {
     const { config } = await import('@/proxy');
-    expect(config.matcher).toEqual(GATED_PREFIXES.map(matcher));
+    expect(config.matcher).toEqual([PROXY_MATCHER]);
     expect(source).toMatch(/export\s+function\s+proxy\s*\(/);
+    // The matcher is "/" plus a regular expression: everything is covered except build output and the icons.
+    const re = new RegExp(`^/${PROXY_MATCHER.slice(1)}$`);
+    for (const p of ['/', '/learn', '/privacy', '/nope', '/robots.txt', '/%6cearn', '/badges/x/opengraph-image', '/api/stripe/webhook']) expect(re.test(p), p).toBe(true);
+    for (const p of ['/_next/static/chunks/a.js', '/favicon.ico', '/apple-icon.png', '/logo-mark.svg']) expect(re.test(p), p).toBe(false);
   });
 
-  it('next.config.mjs rewrites marked requests on exactly those paths to a path no route matches', async () => {
+  it('next.config.mjs rewrites marked requests on any path to a path no route matches', async () => {
     // @ts-expect-error next.config.mjs is plain JavaScript, with no type declarations.
     const { default: nextConfig } = (await import('@/next.config.mjs')) as { default: { rewrites: () => Promise<{ beforeFiles: unknown[] }> } };
     const rewrites = await nextConfig.rewrites();
-    expect(rewrites.beforeFiles).toEqual(
-      GATED_PREFIXES.map((prefix) => ({
-        source: matcher(prefix),
-        has: [{ type: 'header', key: GATE_HEADER, value: 'closed' }],
-        destination: NOT_FOUND_PATH,
-      })),
-    );
+    expect(rewrites.beforeFiles).toEqual([
+      { source: REWRITE_SOURCE, has: [{ type: 'header', key: GATE_HEADER, value: 'closed' }], destination: NOT_FOUND_PATH },
+    ]);
     expect(fs.existsSync(path.join(ROOT, 'app', NOT_FOUND_PATH.slice(1)))).toBe(false);
+  });
+
+  it('www goes to the main academy address', async () => {
+    // @ts-expect-error next.config.mjs is plain JavaScript, with no type declarations.
+    const { default: nextConfig } = (await import('@/next.config.mjs')) as { default: { redirects: () => Promise<unknown[]> } };
+    expect(await nextConfig.redirects()).toEqual([
+      { source: '/:path*', has: [{ type: 'host', value: 'www.geauxaiacademy.com' }], destination: 'https://geauxaiacademy.com/:path*', permanent: true },
+    ]);
   });
 });
 

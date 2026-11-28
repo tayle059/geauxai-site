@@ -25,8 +25,15 @@ export type GateRequest = {
 /** `pass` lets the request through; `not-found` rewrites it to a path that does not exist. */
 export type GateDecision = 'pass' | 'not-found';
 
-/** Paths proxy.ts runs on. Kept here so the tests can check the decision covers each of them. */
-export const GATED_PREFIXES = ['/learn', '/account', '/badges', '/terms', '/api/auth', '/api/preview', '/api/stripe/webhook'] as const;
+/**
+ * The academy has its own domain, so the gate covers every path on it. The proxy runs on everything
+ * except the files the 404 page itself needs (Next's build output, the icon and the logo); next.config.mjs
+ * spells the same pattern out (it cannot import TypeScript) and a test keeps the two in step.
+ */
+export const PROXY_MATCHER = '/((?!_next/static|_next/image|favicon.ico|apple-icon.png|logo-mark.svg).*)';
+
+/** The rewrite source for refused requests: every path, so no spelling of a path can slip past it. */
+export const REWRITE_SOURCE = '/:path*';
 
 /**
  * Request header the proxy sets on a refused request ("closed"). next.config.mjs rewrites any request
