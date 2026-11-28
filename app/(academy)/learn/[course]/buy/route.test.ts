@@ -172,12 +172,35 @@ describe('POST /learn/[course]/buy', () => {
     expect(create.mock.calls[0][1].idempotencyKey).toBe(create.mock.calls[1][1].idempotencyKey);
   });
 
-  it('fails closed with a 404 when Stripe errors', async () => {
+  it('sends the buyer back to the course with a notice when Stripe errors', async () => {
     publicAcademy();
     currentViewer = viewer('buyer-3');
     create.mockRejectedValueOnce(new Error('stripe down'));
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect((await buy('fixture')).status).toBe(404);
+    const res = await buy('fixture');
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/learn/fixture?checkout=unavailable');
+    expect(errors.mock.calls[0].join(' ')).toMatch(/checkout .*fixture.* stripe down/);
+  });
+
+  it('still fails closed with a 404 when the visibility or access checks error', async () => {
+    publicAcademy();
+    currentViewer = viewer('buyer-4');
+    // A database outage during hasAccess is a gate failure, not a checkout failure. Swap the
+    // pooled client for one pointing at a closed port, then put the real one back.
+    const holder = globalThis as unknown as { __academyDb?: { $client: mysql.Pool } };
+    const saved = holder.__academyDb;
+    holder.__academyDb = undefined;
+    stubAcademyEnv({ DATABASE_URL: 'mysql://u:p@127.0.0.1:1/nope', LEARN_PUBLIC: 'true' });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await buy('fixture')).status).toBe(404);
+    } finally {
+      // getDb() rebuilt it during the request (TS still narrows the property to undefined here).
+      await (holder.__academyDb as { $client: mysql.Pool } | undefined)?.$client.end();
+      holder.__academyDb = saved;
+    }
+    expect(create).not.toHaveBeenCalled();
     expect(errors).toHaveBeenCalled();
   });
 });

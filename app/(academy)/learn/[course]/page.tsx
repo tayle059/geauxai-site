@@ -6,6 +6,7 @@ import { allLessons, getCourse } from '@/lib/learn/catalog';
 import { hasAccess } from '@/lib/learn/enrollment';
 import { formatPrice } from '@/lib/learn/format';
 import { buildProgress, completedLessonSlugs } from '@/lib/learn/progress';
+import CheckoutNotice from '@/components/academy/CheckoutNotice';
 import ProgressBar from '@/components/academy/ProgressBar';
 
 const CHECK = (
@@ -17,10 +18,17 @@ const CHECK = (
 // Static title only: no generateMetadata, so nothing here can run before the visibility guard. noindex comes from the group layout.
 export const metadata: Metadata = { title: 'Geaux AI Academy' };
 
-export default async function CoursePage({ params }: { params: Promise<{ course: string }> }) {
+export default async function CoursePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ course: string }>;
+  searchParams: Promise<{ checkout?: string | string[] }>;
+}) {
   await requireAcademy();
   const viewer = await requireAcademy(); // cached per request: the viewer, once the gate has passed
   const { course: slug } = await params;
+  const { checkout } = await searchParams;
   const course = getCourse(slug);
   if (!course || (course.draft && !viewer?.isAdmin)) notFound();
 
@@ -98,6 +106,7 @@ export default async function CoursePage({ params }: { params: Promise<{ course:
                       Buy course &mdash; {formatPrice(course.priceCents)}
                     </button>
                   </form>
+                  <CheckoutNotice checkout={checkout} />
                   {!viewer && <p className="buy-note">You will sign in or create an account before you pay.</p>}
                 </>
               )}

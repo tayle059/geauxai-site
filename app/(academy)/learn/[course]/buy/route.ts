@@ -16,7 +16,9 @@ const seeOther = (location: string) =>
 /**
  * "Buy course" form post. Hidden academy, unknown course, or a draft for a non-admin: the site's
  * normal 404. Signed out or unverified: sign in first. Already has access: straight to the course,
- * without touching Stripe. Otherwise: off to Stripe Checkout. Any error fails closed as a 404.
+ * without touching Stripe. Otherwise: off to Stripe Checkout. An error in the gate or access checks
+ * fails closed as a 404; once those passed, a Stripe error sends the buyer back to the course page
+ * with a notice instead.
  */
 export async function POST(_request: Request, { params }: { params: Promise<{ course: string }> }): Promise<Response> {
   try {
@@ -29,7 +31,17 @@ export async function POST(_request: Request, { params }: { params: Promise<{ co
     const coursePath = `/learn/${course.slug}`;
     if (!viewer || !viewer.emailVerified) return seeOther(`/account/sign-in?next=${coursePath}`);
     if (await hasAccess(viewer, course.slug)) return seeOther(coursePath);
-    return seeOther(await startCheckout(viewer, course));
+
+    let checkoutUrl: string;
+    try {
+      checkoutUrl = await startCheckout(viewer, course);
+    } catch (error) {
+      // The visitor may see the course, so a 404 would mislead. Log the cause (Stripe SDK error
+      // messages never include the API key) and let the course page explain.
+      console.error(`[buy] checkout for ${course.slug} failed:`, error instanceof Error ? error.message : 'unknown error');
+      return seeOther(`${coursePath}?checkout=unavailable`);
+    }
+    return seeOther(checkoutUrl);
   } catch (error) {
     failClosed('buy route', error);
     return notFound();
