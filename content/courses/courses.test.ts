@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allLessons, getCourse, getCourses, getLesson } from '@/lib/learn/catalog';
+import { allLessons, getCourse, getCourses, getLesson, RESERVED_LESSON_SLUGS, reservedLessonSlugs } from '@/lib/learn/catalog';
+import type { Course } from '@/lib/learn/types';
 import { getQuestionBank } from '@/lib/learn/questions.server';
 import { KIT_COMPONENTS } from '@/lib/learn/types';
 
@@ -30,6 +31,23 @@ describe('course content', () => {
         for (const lesson of module.lessons) expect(lesson.slug).toMatch(/^[a-z0-9-]+$/);
       }
     }
+  });
+
+  it('no lesson uses a reserved slug (exam, buy), which would collide with the course routes', () => {
+    expect(RESERVED_LESSON_SLUGS).toEqual(['exam', 'buy']);
+    for (const course of courses) expect(reservedLessonSlugs(course), course.slug).toEqual([]);
+  });
+
+  it('the reserved-slug check catches exam and buy', () => {
+    const lesson = (slug: string) => ({ slug, title: slug, minutes: 5, file: `${slug}.mdx`, load: async () => ({ default: () => null }) });
+    const bad = {
+      slug: 'fixture',
+      modules: [
+        { slug: 'm1', title: 'M1', recap: [], lessons: [lesson('intro'), lesson('exam')] },
+        { slug: 'm2', title: 'M2', recap: [], lessons: [lesson('buy'), lesson('exam-prep'), lesson('buying-tips')] },
+      ],
+    } as unknown as Course;
+    expect(reservedLessonSlugs(bad)).toEqual(['m1/exam', 'm2/buy']);
   });
 
   it('question bank has at least 3 × examSize questions with unique ids', () => {

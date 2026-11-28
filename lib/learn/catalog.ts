@@ -9,6 +9,19 @@ export function getCourse(slug: string): Course | undefined {
   return courses.find((course) => course.slug === slug);
 }
 
+/**
+ * Lesson slugs a course may not use: /learn/<course>/exam and /learn/<course>/buy are the course's own
+ * routes, so a lesson with either slug could never be opened. The content validator rejects them.
+ */
+export const RESERVED_LESSON_SLUGS: readonly string[] = ['exam', 'buy'];
+
+/** The lessons in a course whose slug is reserved, as "module/lesson" paths (empty when all is well). */
+export function reservedLessonSlugs(course: Course): string[] {
+  return course.modules.flatMap((module) =>
+    module.lessons.filter((lesson) => RESERVED_LESSON_SLUGS.includes(lesson.slug)).map((lesson) => `${module.slug}/${lesson.slug}`),
+  );
+}
+
 export function allLessons(course: Course): LessonRef[] {
   return course.modules.flatMap((module) => module.lessons);
 }
