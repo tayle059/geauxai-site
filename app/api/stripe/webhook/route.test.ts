@@ -263,6 +263,19 @@ describe('POST /api/stripe/webhook', () => {
     expect(errors.mock.calls[0].join(' ')).toMatch(/checkout\.session\.completed .* failed: Data too long for column 'user_id'/);
   });
 
+  it('a completed session that is not an academy checkout is recorded, logged at info, and creates no order', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const before = await countAll();
+    const evt = event('checkout.session.completed', completedSession('cs_not_ours', '', 'pi_not_ours', { client_reference_id: null, metadata: {} }));
+    expect((await deliver(evt)).status).toBe(200);
+    expect(await eventRows(evt.id)).toHaveLength(1);
+    const after = await countAll();
+    expect(after.orders).toBe(before.orders);
+    expect(after.enrollments).toBe(before.enrollments);
+    expect(retrieve).not.toHaveBeenCalled();
+    expect(info.mock.calls.flat().join(' ')).toMatch(/cs_not_ours is not an academy checkout/);
+  });
+
   it('acknowledges events it does not handle without changing anything', async () => {
     const before = await countAll();
     const evt = event('customer.created', { id: 'cus_1', object: 'customer' });

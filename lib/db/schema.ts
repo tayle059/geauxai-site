@@ -127,8 +127,9 @@ export const orders = mysqlTable(
   (t) => [
     uniqueIndex('orders_stripe_session_id_uq').on(t.stripeSessionId),
     index('orders_user_id_idx').on(t.userId),
-    // Refunds and disputes arrive keyed by payment intent, possibly before the session completes.
-    index('orders_stripe_payment_intent_id_idx').on(t.stripePaymentIntentId),
+    // Refunds and disputes arrive keyed by payment intent, possibly before the session completes. At
+    // most one order per payment intent (NULLs repeat freely, so comp orders are unaffected).
+    uniqueIndex('orders_stripe_payment_intent_id_uq').on(t.stripePaymentIntentId),
   ],
 );
 

@@ -153,6 +153,76 @@ describe('fulfillCheckout', () => {
     await orders.fulfillCheckout(session('cs_obj', 'u-obj', { payment_intent: { id: 'pi_expanded' } }));
     expect((await ordersFor('u-obj'))[0].stripePaymentIntentId).toBe('pi_expanded');
   });
+
+  it('ignores a session that is not an academy checkout (no user and no course): no order, logged at info', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const foreign = session('cs_foreign', 'unused', { client_reference_id: null, metadata: {} });
+    expect(await orders.fulfillCheckout(foreign)).toBe('ignored');
+    expect(await db().select().from(schema.orders).where(eq(schema.orders.stripeSessionId, 'cs_foreign'))).toHaveLength(0);
+    expect(await orderByPi('pi_cs_foreign')).toHaveLength(0);
+    expect(info.mock.calls[0].join(' ')).toMatch(/cs_foreign is not an academy checkout/);
+    expect(errors).not.toHaveBeenCalled();
+    // Without metadata at all, the same.
+    expect(await orders.fulfillCheckout(session('cs_foreign2', 'unused', { client_reference_id: null, metadata: null }))).toBe('ignored');
+    expect(await orderByPi('pi_cs_foreign2')).toHaveLength(0);
+    info.mockRestore();
+    errors.mockRestore();
+  });
+
+  it('a review order that later grants becomes a normal paid order', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await orders.fulfillCheckout(session('cs_review_then_ok', 'u-review-ok', { amount_total: 100 }))).toBe('review');
+    expect(await orders.fulfillCheckout(session('cs_review_then_ok', 'u-review-ok'))).toBe('fulfilled');
+    expect(await ordersFor('u-review-ok')).toMatchObject([{ stripeSessionId: 'cs_review_then_ok', status: 'paid', amountCents: 4900 }]);
+    expect((await enrollmentsFor('u-review-ok'))[0].status).toBe('active');
+    errors.mockRestore();
+  });
+});
+
+describe('one order per payment intent', () => {
+  const row = (over: Partial<typeof schema.orders.$inferInsert>) => ({
+    id: randomUUID(),
+    userId: 'u-uq',
+    courseSlug: 'fixture',
+    kind: 'purchase' as const,
+    stripeSessionId: null,
+    stripePaymentIntentId: null,
+    amountCents: 0,
+    currency: 'usd',
+    receiptUrl: null,
+    status: 'paid' as const,
+    createdAt: new Date(),
+    ...over,
+  });
+
+  it('two orders with the same payment intent cannot coexist', async () => {
+    await db().insert(schema.orders).values(row({ stripePaymentIntentId: 'pi_unique' }));
+    await expect(db().insert(schema.orders).values(row({ stripePaymentIntentId: 'pi_unique' }))).rejects.toThrow();
+    expect(await orderByPi('pi_unique')).toHaveLength(1);
+  });
+
+  it('orders without a payment intent (comps) repeat freely', async () => {
+    await db().insert(schema.orders).values([row({ kind: 'comp', status: 'comp' }), row({ kind: 'comp', status: 'comp' })]);
+    await orders.grantComp('u-uq-comp-1', 'fixture');
+    await orders.grantComp('u-uq-comp-2', 'fixture');
+    expect((await ordersFor('u-uq-comp-1')).length + (await ordersFor('u-uq-comp-2')).length).toBe(2);
+  });
+
+  it('a review row stored before its intent was known absorbs a refund placeholder for that intent', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Paid, but the intent was missing: a review row with no intent.
+    expect(await orders.fulfillCheckout(session('cs_fold', 'u-fold', { payment_intent: null }))).toBe('review');
+    // The refund for the intent arrives: a placeholder keyed by it.
+    await orders.revokeForPaymentIntent('pi_cs_fold', 'refunded');
+    // The session completes again with its intent: one order, refunded, no access.
+    expect(await orders.fulfillCheckout(session('cs_fold', 'u-fold'))).toBe('ignored');
+    const rows = await orderByPi('pi_cs_fold');
+    expect(rows).toMatchObject([{ stripeSessionId: 'cs_fold', userId: 'u-fold', status: 'refunded' }]);
+    expect(await ordersFor('u-fold')).toHaveLength(1);
+    expect(await enrollmentsFor('u-fold')).toMatchObject([{ status: 'revoked' }]);
+    errors.mockRestore();
+  });
 });
 
 describe('revokeForPaymentIntent', () => {

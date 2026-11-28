@@ -82,8 +82,12 @@ export async function startCheckout(viewer: Viewer, course: Course): Promise<str
 
 type Grant = { userId: string; courseSlug: string; paymentIntentId: string; amountCents: number; currency: string };
 
-/** Why a session grants nothing. `paid: true` means money was taken, so a person must look at it. */
-type NoGrant = { paid: boolean; reason: string };
+/**
+ * Why a session grants nothing. `paid: true` means money was taken, so a person must look at it.
+ * `foreign: true` means the session is not an academy checkout at all (some other use of the Stripe
+ * account), so it is none of our business.
+ */
+type NoGrant = { paid: boolean; reason: string; foreign?: boolean };
 
 /**
  * What a session grants, trusting only Stripe's data: the user and course we put in the session,
@@ -92,6 +96,10 @@ type NoGrant = { paid: boolean; reason: string };
  * changed while the session was open.
  */
 function readGrant(session: Stripe.Checkout.Session): Grant | NoGrant {
+  // Every academy checkout carries both; a session with neither was made by something else.
+  if (!session.client_reference_id && !session.metadata?.courseSlug) {
+    return { paid: false, foreign: true, reason: 'not an academy checkout' };
+  }
   if (session.mode !== 'payment') return { paid: false, reason: `mode ${session.mode}` };
   if (session.payment_status !== 'paid') return { paid: false, reason: `payment_status ${session.payment_status}` };
   const review = (reason: string): NoGrant => ({ paid: true, reason });
@@ -186,6 +194,11 @@ export async function fulfillCheckout(
 ): Promise<'fulfilled' | 'ignored' | 'review'> {
   const grant = readGrant(session);
   if (!isGrant(grant)) {
+    if (grant.foreign) {
+      // The event itself is still recorded (handleStripeEvent), so a retry is skipped as a duplicate.
+      console.info(`[stripe] session ${session.id} is not an academy checkout, ignored`);
+      return 'ignored';
+    }
     if (grant.paid) {
       await run(tx, (tx) => recordForReview(tx, session, grant.reason));
       return 'review';
@@ -200,8 +213,16 @@ export async function fulfillCheckout(
       .from(orders)
       .where(or(eq(orders.stripeSessionId, session.id), eq(orders.stripePaymentIntentId, grant.paymentIntentId)))
       .for('update');
-    const order: Order | undefined =
-      found.find((o) => o.stripeSessionId === session.id) ?? found.find((o) => o.stripePaymentIntentId === grant.paymentIntentId);
+    const bySession = found.find((o) => o.stripeSessionId === session.id);
+    const byIntent = found.find((o) => o.stripePaymentIntentId === grant.paymentIntentId && o !== bySession);
+    let order: Order | undefined = bySession ?? byIntent;
+    if (bySession && byIntent && byIntent.userId === '') {
+      // The payment intent is unique per order. A review row stored for this session before its intent
+      // was known and a refund/dispute placeholder for the intent are the same purchase: fold the
+      // placeholder into the session's row, keeping its refunded/disputed status.
+      await tx.delete(orders).where(eq(orders.id, byIntent.id));
+      if (byIntent.status === 'refunded' || byIntent.status === 'disputed') order = { ...bySession, status: byIntent.status };
+    }
     const details = {
       userId: grant.userId,
       courseSlug: grant.courseSlug,
@@ -220,7 +241,9 @@ export async function fulfillCheckout(
       return 'fulfilled';
     }
 
-    await tx.update(orders).set(details).where(eq(orders.id, order.id));
+    // A review row that now grants becomes a normal paid order; refunded and disputed stay as they are.
+    const status = order.status === 'review' ? ('paid' as const) : order.status;
+    await tx.update(orders).set({ ...details, status }).where(eq(orders.id, order.id));
     if (order.status === 'refunded' || order.status === 'disputed') {
       // Money already went back (or is contested): record the purchase, never grant access.
       if (!(await lockEnrollment(tx, grant.userId, grant.courseSlug))) {
