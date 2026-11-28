@@ -13,6 +13,7 @@ export function stubAcademyEnv(overrides: Record<string, string> = {}): void {
     ADMIN_EMAILS: 'owner@geauxai.tech',
     PREVIEW_KEY: 'p',
     LEARN_PUBLIC: 'false',
+    LEARN_LAUNCHED: 'false',
     ...overrides,
   };
   for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);

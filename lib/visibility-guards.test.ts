@@ -20,12 +20,12 @@ vi.mock('@/lib/access', async (importOriginal) => ({
   getViewer: mocks.getViewer,
 }));
 
-import { previewCookieValue, requireAcademy, requireAuthPages } from './visibility';
+import { previewCookieValue, requireAcademy, requireAuthPages, requireBadgeVisibility } from './visibility';
 
 const admin: Viewer = { id: 'a', email: 'owner@geauxai.tech', name: 'Owner', emailVerified: true, isAdmin: true };
 const learner: Viewer = { id: 'l', email: 'learner@example.com', name: 'L', emailVerified: true, isAdmin: false };
 
-function stubEnv(learnPublic: string) {
+function stubEnv(learnPublic: string, learnLaunched = 'false') {
   const base: Record<string, string> = {
     DATABASE_URL: 'mysql://root@127.0.0.1:3306/academy',
     BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
@@ -37,6 +37,7 @@ function stubEnv(learnPublic: string) {
     ADMIN_EMAILS: 'owner@geauxai.tech',
     PREVIEW_KEY: 'preview-key-123',
     LEARN_PUBLIC: learnPublic,
+    LEARN_LAUNCHED: learnLaunched,
   };
   for (const [key, value] of Object.entries(base)) vi.stubEnv(key, value);
 }
@@ -115,6 +116,46 @@ describe('requireAuthPages', () => {
     mocks.cookieValue = 'x';
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(requireAuthPages()).rejects.toBe(NOT_FOUND);
+    spy.mockRestore();
+  });
+});
+
+describe('requireBadgeVisibility', () => {
+  it('calls notFound for anonymous visitors and non-admins while hidden and not launched', async () => {
+    await expect(requireBadgeVisibility()).rejects.toBe(NOT_FOUND);
+    mocks.getViewer.mockResolvedValue(learner);
+    await expect(requireBadgeVisibility()).rejects.toBe(NOT_FOUND);
+    mocks.cookieValue = previewCookieValue(); // the preview cookie opens sign-in pages, not badges
+    mocks.getViewer.mockResolvedValue(null);
+    await expect(requireBadgeVisibility()).rejects.toBe(NOT_FOUND);
+  });
+
+  it('lets an admin in while hidden', async () => {
+    mocks.getViewer.mockResolvedValue(admin);
+    await expect(requireBadgeVisibility()).resolves.toBeUndefined();
+    expect(mocks.notFound).not.toHaveBeenCalled();
+  });
+
+  it('lets anyone in once public, or once launched even with LEARN_PUBLIC switched off, without reading a session', async () => {
+    stubEnv('true');
+    await expect(requireBadgeVisibility()).resolves.toBeUndefined();
+    stubEnv('false', 'true');
+    await expect(requireBadgeVisibility()).resolves.toBeUndefined();
+    expect(mocks.getViewer).not.toHaveBeenCalled();
+    expect(mocks.notFound).not.toHaveBeenCalled();
+  });
+
+  it('treats any LEARN_LAUNCHED value but "true" as not launched', async () => {
+    stubEnv('false', 'TRUE');
+    await expect(requireBadgeVisibility()).rejects.toBe(NOT_FOUND);
+  });
+
+  it('fails closed on a broken environment, even after launch', async () => {
+    stubEnv('false', 'true');
+    vi.stubEnv('PREVIEW_KEY', '');
+    mocks.getViewer.mockResolvedValue(admin);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(requireBadgeVisibility()).rejects.toBe(NOT_FOUND);
     spy.mockRestore();
   });
 });

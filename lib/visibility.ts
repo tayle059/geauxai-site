@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { env } from '@/lib/env';
-import { getViewer, isLearnPublic, type Viewer } from '@/lib/access';
+import { getViewer, isLearnLaunched, isLearnPublic, type Viewer } from '@/lib/access';
 import { PREVIEW_COOKIE, previewCookieFor, previewKeyMatches, safeEqual } from '@/lib/preview-cookie';
 
 export { PREVIEW_COOKIE };
@@ -16,6 +16,24 @@ export function canSeeAcademy(viewer: Viewer | null): boolean {
     return isLearnPublic() || viewer?.isAdmin === true;
   } catch (error) {
     return failClosed('canSeeAcademy', error);
+  }
+}
+
+/**
+ * Who may see a badge's verification page and share image: everyone once the academy is public or has
+ * ever launched (LEARN_LAUNCHED), otherwise only a verified admin. Badges are the one academy surface
+ * that must keep working if LEARN_PUBLIC is switched off after launch.
+ */
+export function canSeeBadges(viewer: Viewer | null): boolean {
+  return badgesOpenToAll() || (viewer?.isAdmin === true && canSeeAcademy(viewer));
+}
+
+/** True when badge pages are open to everyone, with no session needed. Fails closed. */
+function badgesOpenToAll(): boolean {
+  try {
+    return isLearnPublic() || isLearnLaunched();
+  } catch (error) {
+    return failClosed('canSeeBadges', error);
   }
 }
 
@@ -82,6 +100,18 @@ export const requireAcademy = cache(async (): Promise<Viewer | null> => {
   const allowed = canSeeAcademy(viewer);
   if (!allowed) notFound();
   return viewer;
+});
+
+/**
+ * Page-level guard for app/(academy-badges): the badge verification page is public once the academy
+ * is public or has launched, otherwise admins only. Anyone else gets the site's normal 404. When badges
+ * are open to all, no session is read at all.
+ */
+export const requireBadgeVisibility = cache(async (): Promise<void> => {
+  if (badgesOpenToAll()) return;
+  const viewer = await getViewerOrNull();
+  const allowed = canSeeBadges(viewer);
+  if (!allowed) notFound();
 });
 
 /** Page-level guard for app/(academy-auth): admins, everyone once public, or a valid preview cookie. */

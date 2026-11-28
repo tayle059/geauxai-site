@@ -24,6 +24,8 @@ const schema = z
     ADMIN_EMAILS: required,
     PREVIEW_KEY: required,
     LEARN_PUBLIC: z.string().default('false'),
+    // Set to "true" at launch and never unset: badge pages stay verifiable even if LEARN_PUBLIC is later switched off.
+    LEARN_LAUNCHED: z.string().default('false'),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV !== 'production') return;

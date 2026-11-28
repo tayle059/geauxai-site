@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import BadgeArt from '@/components/academy/BadgeArt';
 import CopyLinkButton from '@/components/academy/CopyLinkButton';
 import { badgeUrl, formatBadgeDate, getBadge, isBadgeId, isRevoked, linkedInAddUrl } from '@/lib/learn/badges';
-import { requireAcademy } from '@/lib/visibility';
+import { requireBadgeVisibility } from '@/lib/visibility';
 import '@/components/academy/badge.css';
 
 type Props = { params: Promise<{ id: string }> };
@@ -16,7 +16,7 @@ const CHECK = (
 
 /** Share title and description; runs behind the same guard as the page (R10). noindex comes from the group layout. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  await requireAcademy();
+  await requireBadgeVisibility();
   const { id } = await params;
   const found = isBadgeId(id) ? await getBadge(id) : null;
   if (!found) return {};
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BadgePage({ params }: Props) {
-  await requireAcademy();
+  await requireBadgeVisibility();
   const { id } = await params;
   const found = isBadgeId(id) ? await getBadge(id) : null;
   if (!found) notFound();

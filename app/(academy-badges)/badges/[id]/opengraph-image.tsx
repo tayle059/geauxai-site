@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { getViewerOrNull, canSeeAcademy } from '@/lib/visibility';
+import { canSeeBadges, getViewerOrNull } from '@/lib/visibility';
 import BadgeArt, { badgeLayout } from '@/components/academy/BadgeArt';
 import type { Course } from '@/lib/learn/types';
 import { getBadge, isBadgeId, isRevoked } from '@/lib/learn/badges';
@@ -93,14 +93,14 @@ const nameSize = (name: string) => (name.length <= 16 ? 76 : name.length <= 26 ?
 const titleSize = (title: string) => (title.length <= 36 ? 40 : title.length <= 60 ? 34 : 28);
 
 /**
- * 1200x630 share image for a badge. This is a metadata route, which the (academy) layout never wraps, so
- * it applies the same visibility rule itself and answers 404 to anyone who may not see the academy
- * (R2). It fails closed: if the session cannot be read, the visitor is treated as not allowed.
- * ImageResponse only loads its bundled Geist font, so the text here is Geist, not Fraunces.
+ * 1200x630 share image for a badge. This is a metadata route, which the group layout never wraps, so it
+ * applies the badge visibility rule itself (R2): public once the academy is public or has launched
+ * (LEARN_LAUNCHED), admins only before that, 404 for anyone else. It fails closed: if the environment
+ * or the session cannot be read, the visitor is treated as not allowed. When badges are open to all, no
+ * session is read. ImageResponse only loads its bundled Geist font, so the text here is Geist, not Fraunces.
  */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
-  const viewer = await getViewerOrNull();
-  if (!canSeeAcademy(viewer)) return notFound();
+  if (!canSeeBadges(null) && !canSeeBadges(await getViewerOrNull())) return notFound();
 
   const { id } = await params;
   if (!isBadgeId(id)) return notFound();

@@ -15,6 +15,14 @@ export function isLearnPublic(): boolean {
   return env.LEARN_PUBLIC === 'true';
 }
 
+/**
+ * True only when LEARN_LAUNCHED is exactly "true". Set at launch and never unset, so badge pages
+ * stay public (and verifiable) even if LEARN_PUBLIC is switched off again later.
+ */
+export function isLearnLaunched(): boolean {
+  return env.LEARN_LAUNCHED === 'true';
+}
+
 /** Case-insensitive match against the comma-separated ADMIN_EMAILS list. */
 export function isAdminEmail(email: string): boolean {
   const wanted = email.trim().toLowerCase();

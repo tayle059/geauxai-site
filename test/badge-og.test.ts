@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '@/lib/access';
 import { stubAcademyEnv } from '@/test/stub-env';
 
-// opengraph-image.tsx is a metadata route: the group layout never wraps it, so it gates itself (R2).
+// opengraph-image.tsx is a metadata route: the group layout never wraps it, so it gates itself (R2),
+// with the badge rule: public once LEARN_PUBLIC or LEARN_LAUNCHED is true, admins only before that.
 let currentViewer: Viewer | null = null;
 vi.mock('@/lib/access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/access')>()),
@@ -34,7 +35,7 @@ const found = (over: Record<string, unknown> = {}) => ({
 const admin: Viewer = { id: 'admin', email: 'owner@geauxai.tech', name: 'Owner', emailVerified: true, isAdmin: true };
 
 async function render(id: string) {
-  const { default: image } = await import('@/app/(academy)/badges/[id]/opengraph-image');
+  const { default: image } = await import('@/app/(academy-badges)/badges/[id]/opengraph-image');
   return image({ params: Promise.resolve({ id }) });
 }
 
@@ -91,6 +92,31 @@ describe('badge opengraph-image', () => {
     stubAcademyEnv({ LEARN_PUBLIC: 'true' });
     getBadge.mockResolvedValue(found());
     expect((await render(ID)).status).toBe(200);
+  });
+
+  it('serves anonymous visitors after launch even when LEARN_PUBLIC is switched off, without reading a session', async () => {
+    stubAcademyEnv({ LEARN_PUBLIC: 'false', LEARN_LAUNCHED: 'true' });
+    const access = await import('@/lib/access');
+    vi.mocked(access.getViewer).mockClear();
+    getBadge.mockResolvedValue(found());
+    expect((await render(ID)).status).toBe(200);
+    expect(access.getViewer).not.toHaveBeenCalled();
+  });
+
+  it('stays hidden when LEARN_LAUNCHED is anything but "true"', async () => {
+    stubAcademyEnv({ LEARN_PUBLIC: 'false', LEARN_LAUNCHED: 'yes' });
+    getBadge.mockResolvedValue(found());
+    expect((await render(ID)).status).toBe(404);
+    expect(getBadge).not.toHaveBeenCalled();
+  });
+
+  it('fails closed (404) when the environment is broken, even after launch', async () => {
+    stubAcademyEnv({ LEARN_PUBLIC: 'false', LEARN_LAUNCHED: 'true', PREVIEW_KEY: '' });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    getBadge.mockResolvedValue(found());
+    expect((await render(ID)).status).toBe(404);
+    expect(getBadge).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('renders a revoked badge without error', async () => {
