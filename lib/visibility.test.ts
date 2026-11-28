@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canSeeAcademy, canSeeAuthPages, isPreviewKeyValid, previewCookieValue } from './visibility';
+import {
+  canSeeAcademy,
+  canSeeAuthPages,
+  failClosed,
+  gateErrorMessage,
+  isPreviewKeyValid,
+  previewCookieValue,
+  resetFailClosedLog,
+} from './visibility';
 import type { Viewer } from './access';
 
 const admin: Viewer = { id: 'a', email: 'owner@geauxai.tech', name: 'Owner', emailVerified: true, isAdmin: true };
@@ -91,6 +99,7 @@ describe('isPreviewKeyValid', () => {
 
 describe('fails closed', () => {
   it('a missing required env var hides everything instead of throwing', () => {
+    resetFailClosedLog();
     stubEnv();
     vi.stubEnv('PREVIEW_KEY', ''); // blank counts as unset, so env validation throws
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -101,6 +110,58 @@ describe('fails closed', () => {
     expect(isPreviewKeyValid('x')).toBe(false);
     expect(spy).toHaveBeenCalled();
     expect(spy.mock.calls.flat().join(' ')).not.toContain('preview-key-123');
+    spy.mockRestore();
+  });
+});
+
+describe('the failed-closed log', () => {
+  beforeEach(() => {
+    resetFailClosedLog();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('logs the underlying cause, never Drizzle\'s query parameters', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wrapped = new Error('Failed query: select * from `session` where `token` = ?\nparams: tok_123,pat@example.com', {
+      cause: new Error('connect ECONNREFUSED 127.0.0.1:3306'),
+    });
+    expect(failClosed('getViewer', wrapped)).toBe(false);
+    expect(spy.mock.calls.flat().join(' ')).toBe('[academy gate] getViewer failed closed: connect ECONNREFUSED 127.0.0.1:3306');
+    spy.mockRestore();
+  });
+
+  it('drops anything from "params:" on when there is no cause', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    failClosed('getViewer', new Error('Failed query: select 1\nparams: pat@example.com,secret'));
+    const logged = spy.mock.calls.flat().join(' ');
+    expect(logged).toBe('[academy gate] getViewer failed closed: Failed query: select 1');
+    expect(gateErrorMessage('a string')).toBe('unknown error');
+    expect(gateErrorMessage(null)).toBe('unknown error');
+    spy.mockRestore();
+  });
+
+  it('logs the same failure at most once a minute per process', () => {
+    stubEnv();
+    vi.stubEnv('PREVIEW_KEY', '');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (let i = 0; i < 20; i++) {
+      canSeeAcademy(null);
+      canSeeAuthPages(null, 'x');
+    }
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0]).toMatch(/^\[academy gate\] \w+ failed closed: Invalid environment: PREVIEW_KEY/);
+
+    vi.advanceTimersByTime(59_000);
+    canSeeAcademy(null);
+    expect(spy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_000);
+    canSeeAcademy(null);
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    failClosed('other', new Error('a different failure')); // a different failure is not held back
+    expect(spy).toHaveBeenCalledTimes(3);
     spy.mockRestore();
   });
 });

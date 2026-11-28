@@ -51,13 +51,42 @@ export function canSeeAuthPages(viewer: Viewer | null, previewCookie?: string): 
   }
 }
 
+/** The same failure is logged at most once per minute per process, so a missing variable can't flood the log. */
+const FAIL_LOG_INTERVAL_MS = 60_000;
+const lastFailLog = new Map<string, number>();
+
+/**
+ * A loggable description of a gate failure. Drizzle wraps a database error in one whose message
+ * repeats the query and its parameters (emails, ids), so the underlying cause is used instead, as
+ * the webhook does, and anything from "params:" on is dropped in any case.
+ */
+export function gateErrorMessage(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  if (!(cause instanceof Error)) return 'unknown error';
+  const text = cause.message.split(/\bparams:/i)[0].replace(/\s+/g, ' ').trim();
+  return (text || cause.name || 'unknown error').slice(0, 200);
+}
+
 /**
  * A hidden area must never reveal itself through an error page: when the environment or the
- * session store cannot be read, the answer is "not visible". Logs the error (never a secret).
+ * session store cannot be read, the answer is "not visible". Logs a sanitised message (never a
+ * secret, a query parameter or an email), at most once a minute for the same failure.
  */
 export function failClosed(where: string, error: unknown): false {
-  console.error(`[academy gate] ${where} failed closed:`, error instanceof Error ? error.message : 'unknown error');
+  const message = gateErrorMessage(error);
+  const now = Date.now();
+  const last = lastFailLog.get(message);
+  if (last === undefined || now - last >= FAIL_LOG_INTERVAL_MS || now < last) {
+    if (lastFailLog.size >= 100) lastFailLog.clear();
+    lastFailLog.set(message, now);
+    console.error(`[academy gate] ${where} failed closed: ${message}`);
+  }
   return false;
+}
+
+/** Forgets which failures were logged recently (tests only). */
+export function resetFailClosedLog(): void {
+  lastFailLog.clear();
 }
 
 /** The current viewer, or null when signed out or when the session cannot be read (fails closed). */
