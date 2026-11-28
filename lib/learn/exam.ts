@@ -15,6 +15,20 @@ export type GradeResult = { correct: number; total: number; scorePct: number; pa
  * What a submit returns to the browser. A failed attempt carries only the score and the topics to
  * review; it never says which questions were wrong or what the right answers were.
  */
+/** What submitAttempt returns when an answer is missing: nothing was graded or stored. */
+export type ExamIncomplete = { incomplete: true; message: string };
+
+/** Deliberately generic: it never says which question is missing. */
+export const ANSWER_EVERY_QUESTION = 'Please answer every question.';
+
+/** True when every drawn question has an answer that is one of its displayed options. */
+export function answersEveryQuestion(drawn: DrawnQuestion[], answers: Record<string, number>): boolean {
+  return drawn.every((d) => {
+    const shown = Object.hasOwn(answers, d.qid) ? answers[d.qid] : undefined;
+    return typeof shown === 'number' && Number.isInteger(shown) && shown >= 0 && shown < d.order.length;
+  });
+}
+
 export type ExamResult = {
   scorePct: number;
   passed: boolean;

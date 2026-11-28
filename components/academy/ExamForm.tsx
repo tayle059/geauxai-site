@@ -56,7 +56,9 @@ export default function ExamForm({ courseSlug, course, lessonLinks }: Props) {
     setBusy(true);
     setError(null);
     try {
-      setResult(await submitAttempt(current.attemptId, answers));
+      const submitted = await submitAttempt(current.attemptId, answers);
+      if ('incomplete' in submitted) setError(submitted.message);
+      else setResult(submitted);
     } catch {
       setError('We could not submit your answers. Your answers are still here; please try again.');
     } finally {

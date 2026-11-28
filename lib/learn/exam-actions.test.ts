@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Viewer } from '@/lib/access';
 import * as schema from '@/lib/db/schema';
 import type { DrawnQuestion } from '@/lib/db/schema';
+import type { ExamResult } from '@/lib/learn/exam';
 import type { Question } from '@/lib/learn/types';
 import { startTestDb } from '@/test/setup-db';
 import { stubAcademyEnv } from '@/test/stub-env';
@@ -111,6 +112,13 @@ async function answersFor(attemptId: string, right: number): Promise<Record<stri
   );
 }
 
+/** submitAttempt for a payload that answers every drawn question: always a graded result. */
+async function submit(attemptId: string, answers: Record<string, number>): Promise<ExamResult> {
+  const result = await actions.submitAttempt(attemptId, answers);
+  if ('incomplete' in result) throw new Error(`expected a graded result, got: ${result.message}`);
+  return result;
+}
+
 describe('startAttempt', () => {
   it('cannot start before all lessons are done', async () => {
     currentViewer = await student(['a']);
@@ -172,11 +180,77 @@ describe('startAttempt', () => {
   });
 });
 
+describe('startAttempt reuses a recent unsubmitted attempt', () => {
+  it('hands back the same attempt and questions while it is open and under 30 minutes old', async () => {
+    currentViewer = await student();
+    const first = await actions.startAttempt('fixture');
+    const again = await actions.startAttempt('fixture');
+    expect(again).toEqual(first);
+    expect(await attemptsFor(currentViewer.id)).toHaveLength(1);
+  });
+
+  it('draws a new attempt once the open one is older than 30 minutes', async () => {
+    currentViewer = await student();
+    const first = await actions.startAttempt('fixture');
+    await db()
+      .update(schema.examAttempts)
+      .set({ startedAt: new Date(Date.now() - 31 * 60 * 1000) })
+      .where(eq(schema.examAttempts.id, first.attemptId));
+    const fresh = await actions.startAttempt('fixture');
+    expect(fresh.attemptId).not.toBe(first.attemptId);
+    expect(await attemptsFor(currentViewer.id)).toHaveLength(2);
+    // The newer open attempt is the one handed back from now on.
+    expect((await actions.startAttempt('fixture')).attemptId).toBe(fresh.attemptId);
+  });
+
+  it('draws a new attempt after a submit, and never reuses another student\'s or another course\'s attempt', async () => {
+    const a = await student();
+    currentViewer = a;
+    const first = await actions.startAttempt('fixture');
+    await submit(first.attemptId, await answersFor(first.attemptId, 0));
+    const retake = await actions.startAttempt('fixture');
+    expect(retake.attemptId).not.toBe(first.attemptId);
+
+    currentViewer = await student();
+    expect((await actions.startAttempt('fixture')).attemptId).not.toBe(retake.attemptId);
+
+    const admin = viewer(randomUUID(), { email: 'owner@geauxai.tech', isAdmin: true });
+    await db().insert(schema.lessonProgress).values(
+      ['a', 'b'].flatMap((lessonSlug) => ['fixture', 'drafty'].map((courseSlug) => ({ userId: admin.id, courseSlug, lessonSlug, completedAt: new Date() }))),
+    );
+    currentViewer = admin;
+    const onFixture = await actions.startAttempt('fixture');
+    const onDraft = await actions.startAttempt('drafty');
+    expect(onDraft.attemptId).not.toBe(onFixture.attemptId);
+  });
+});
+
 describe('submitAttempt', () => {
+  it('requires an answer to every drawn question: otherwise nothing is graded or stored', async () => {
+    currentViewer = await student();
+    const { attemptId } = await actions.startAttempt('fixture');
+    const all = await answersFor(attemptId, 5);
+    const [firstQid, secondQid] = Object.keys(all);
+    const missingOne = { ...all };
+    delete missingOne[firstQid];
+    const outOfRange = { ...all, [secondQid]: 99 };
+    const negative = { ...all, [secondQid]: -1 };
+    for (const partial of [{}, missingOne, outOfRange, negative, { 'not-drawn': 0 }]) {
+      expect(await actions.submitAttempt(attemptId, partial)).toEqual({ incomplete: true, message: 'Please answer every question.' });
+    }
+    const row = await attemptRow(attemptId);
+    expect(row.submittedAt).toBeNull();
+    expect(row.answers).toBeNull();
+    expect(row.scorePct).toBeNull();
+
+    // The same attempt can still be finished properly.
+    expect(await submit(attemptId, all)).toMatchObject({ scorePct: 100, passed: true });
+  });
+
   it('a failed attempt returns the score and topics to review, never the answers', async () => {
     currentViewer = await student();
     const { attemptId } = await actions.startAttempt('fixture');
-    const result = await actions.submitAttempt(attemptId, await answersFor(attemptId, 3));
+    const result = await submit(attemptId, await answersFor(attemptId, 3));
     expect(result).toEqual({ scorePct: 60, passed: false, reviewTopics: expect.any(Array) });
     expect(result.reviewTopics.length).toBeGreaterThan(0);
     for (const topic of result.reviewTopics) expect(['Lesson A', 'Lesson B']).toContain(topic);
@@ -192,10 +266,10 @@ describe('submitAttempt', () => {
   it('submitting twice returns the first result and changes nothing', async () => {
     currentViewer = await student();
     const { attemptId } = await actions.startAttempt('fixture');
-    const first = await actions.submitAttempt(attemptId, await answersFor(attemptId, 2));
+    const first = await submit(attemptId, await answersFor(attemptId, 2));
     const before = await attemptRow(attemptId);
 
-    const second = await actions.submitAttempt(attemptId, await answersFor(attemptId, 5));
+    const second = await submit(attemptId, await answersFor(attemptId, 5));
     expect(second).toEqual(first);
     expect(await attemptRow(attemptId)).toEqual(before);
     expect(await badgesFor(currentViewer.id)).toHaveLength(0);
@@ -206,7 +280,7 @@ describe('submitAttempt', () => {
     const { attemptId } = await actions.startAttempt('fixture');
     const pass = await answersFor(attemptId, 5);
     const fail = await answersFor(attemptId, 0);
-    const [a, b] = await Promise.all([actions.submitAttempt(attemptId, pass), actions.submitAttempt(attemptId, fail)]);
+    const [a, b] = await Promise.all([submit(attemptId, pass), submit(attemptId, fail)]);
     expect(a).toEqual(b);
     const row = await attemptRow(attemptId);
     expect(row.passed).toBe(a.passed);
@@ -221,8 +295,8 @@ describe('submitAttempt', () => {
     const answers = await answersFor(attemptId, 5);
 
     currentViewer = await student();
-    const otherError = await actions.submitAttempt(attemptId, answers).catch((e: Error) => e);
-    const unknownError = await actions.submitAttempt(randomUUID(), answers).catch((e: Error) => e);
+    const otherError = await submit(attemptId, answers).catch((e: Error) => e);
+    const unknownError = await submit(randomUUID(), answers).catch((e: Error) => e);
     expect(otherError).toBeInstanceOf(Error);
     // Same generic error as an unknown attempt: nothing reveals that the attempt exists.
     expect((otherError as Error).message).toBe((unknownError as Error).message);
@@ -237,15 +311,15 @@ describe('submitAttempt', () => {
   it('pass issues exactly one badge', async () => {
     currentViewer = await student();
     const first = await actions.startAttempt('fixture');
-    const passed = await actions.submitAttempt(first.attemptId, await answersFor(first.attemptId, 4));
+    const passed = await submit(first.attemptId, await answersFor(first.attemptId, 4));
     expect(passed).toMatchObject({ scorePct: 80, passed: true, badgeId: expect.stringMatching(/^[0-9A-Za-z]{22}$/) });
     expect(passed.linkedInUrl).toMatch(/^https:\/\/www\.linkedin\.com\/profile\/add\?/);
     expect(passed.linkedInUrl).toContain(passed.badgeId);
 
     // Repeating the submit and passing a second attempt both lead back to the same badge.
-    expect(await actions.submitAttempt(first.attemptId, {})).toEqual(passed);
+    expect(await submit(first.attemptId, {})).toEqual(passed);
     const second = await actions.startAttempt('fixture');
-    const again = await actions.submitAttempt(second.attemptId, await answersFor(second.attemptId, 5));
+    const again = await submit(second.attemptId, await answersFor(second.attemptId, 5));
     expect(again.badgeId).toBe(passed.badgeId);
 
     const rows = await badgesFor(currentViewer.id);
@@ -256,13 +330,13 @@ describe('submitAttempt', () => {
   it('retake can start immediately after a fail', async () => {
     currentViewer = await student();
     const first = await actions.startAttempt('fixture');
-    const failed = await actions.submitAttempt(first.attemptId, await answersFor(first.attemptId, 0));
+    const failed = await submit(first.attemptId, await answersFor(first.attemptId, 0));
     expect(failed.passed).toBe(false);
 
     const retake = await actions.startAttempt('fixture');
     expect(retake.attemptId).not.toBe(first.attemptId);
     expect(retake.questions).toHaveLength(5);
-    const result = await actions.submitAttempt(retake.attemptId, await answersFor(retake.attemptId, 5));
+    const result = await submit(retake.attemptId, await answersFor(retake.attemptId, 5));
     expect(result).toMatchObject({ scorePct: 100, passed: true });
     expect(await attemptsFor(currentViewer.id)).toHaveLength(2);
   });
@@ -271,7 +345,7 @@ describe('submitAttempt', () => {
     const v = await student();
     currentViewer = { ...v, name: '   ', email: 'jamie.r@example.com' };
     const { attemptId } = await actions.startAttempt('fixture');
-    await actions.submitAttempt(attemptId, await answersFor(attemptId, 5));
+    await submit(attemptId, await answersFor(attemptId, 5));
     const [badge] = await badgesFor(v.id);
     expect(badge.displayName).toBe('jamie.r');
   });
@@ -280,9 +354,9 @@ describe('submitAttempt', () => {
     currentViewer = await student();
     const { attemptId } = await actions.startAttempt('fixture');
     for (const bad of ['x', null, [0, 1], { q: 'one' }, { q: 1.5 }]) {
-      await expect(actions.submitAttempt(attemptId, bad as unknown as Record<string, number>)).rejects.toThrow();
+      await expect(submit(attemptId, bad as unknown as Record<string, number>)).rejects.toThrow();
     }
-    await expect(actions.submitAttempt(7 as unknown as string, {})).rejects.toThrow();
+    await expect(submit(7 as unknown as string, {})).rejects.toThrow();
     expect((await attemptRow(attemptId)).submittedAt).toBeNull();
   });
 
@@ -290,7 +364,7 @@ describe('submitAttempt', () => {
     currentViewer = await student();
     const { attemptId } = await actions.startAttempt('fixture');
     const answers = { ...(await answersFor(attemptId, 5)), 'not-drawn': 2, 'fx-999': 0 };
-    const result = await actions.submitAttempt(attemptId, answers);
+    const result = await submit(attemptId, answers);
     expect(result.passed).toBe(true);
     const stored = (await attemptRow(attemptId)).answers as unknown;
     const parsed = (typeof stored === 'string' ? JSON.parse(stored) : stored) as Record<string, number>;
@@ -304,18 +378,18 @@ describe('submitAttempt', () => {
     const answers = await answersFor(attemptId, 5);
 
     currentViewer = null;
-    await expect(actions.submitAttempt(attemptId, answers)).rejects.toThrow();
+    await expect(submit(attemptId, answers)).rejects.toThrow();
 
     currentViewer = v;
     stubAcademyEnv({ DATABASE_URL: testDb.url, LEARN_PUBLIC: 'false' });
-    await expect(actions.submitAttempt(attemptId, answers)).rejects.toThrow();
+    await expect(submit(attemptId, answers)).rejects.toThrow();
     stubAcademyEnv({ DATABASE_URL: testDb.url, LEARN_PUBLIC: 'true' });
 
     await db()
       .update(schema.enrollments)
       .set({ status: 'revoked' })
       .where(and(eq(schema.enrollments.userId, v.id), eq(schema.enrollments.courseSlug, 'fixture')));
-    await expect(actions.submitAttempt(attemptId, answers)).rejects.toThrow();
+    await expect(submit(attemptId, answers)).rejects.toThrow();
 
     expect((await attemptRow(attemptId)).submittedAt).toBeNull();
     expect(await badgesFor(v.id)).toHaveLength(0);

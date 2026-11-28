@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { examAttempts, type DrawnQuestion } from '@/lib/db/schema';
 import { parseDrawn, parseStoredAnswers } from './exam';
@@ -21,14 +21,8 @@ export async function insertAttempt(row: { id: string; userId: string; courseSlu
   await getDb().insert(examAttempts).values({ ...row, startedAt: new Date() });
 }
 
-/** The attempt when it exists and belongs to `userId`; otherwise null (the two cases look the same). */
-export async function findOwnedAttempt(attemptId: string, userId: string): Promise<StoredAttempt | null> {
-  const [row] = await getDb()
-    .select()
-    .from(examAttempts)
-    .where(and(eq(examAttempts.id, attemptId), eq(examAttempts.userId, userId)))
-    .limit(1);
-  if (!row) return null;
+/** Reads a stored row into a StoredAttempt, parsing the JSON columns through the R7 helpers. */
+function toStored(row: typeof examAttempts.$inferSelect): StoredAttempt {
   return {
     id: row.id,
     userId: row.userId,
@@ -40,6 +34,34 @@ export async function findOwnedAttempt(attemptId: string, userId: string): Promi
     startedAt: row.startedAt,
     submittedAt: row.submittedAt,
   };
+}
+
+/** The user's most recent unsubmitted attempt at a course that started at or after `since`, if any. */
+export async function findRecentOpenAttempt(userId: string, courseSlug: string, since: Date): Promise<StoredAttempt | null> {
+  const [row] = await getDb()
+    .select()
+    .from(examAttempts)
+    .where(
+      and(
+        eq(examAttempts.userId, userId),
+        eq(examAttempts.courseSlug, courseSlug),
+        isNull(examAttempts.submittedAt),
+        gte(examAttempts.startedAt, since),
+      ),
+    )
+    .orderBy(desc(examAttempts.startedAt))
+    .limit(1);
+  return row ? toStored(row) : null;
+}
+
+/** The attempt when it exists and belongs to `userId`; otherwise null (the two cases look the same). */
+export async function findOwnedAttempt(attemptId: string, userId: string): Promise<StoredAttempt | null> {
+  const [row] = await getDb()
+    .select()
+    .from(examAttempts)
+    .where(and(eq(examAttempts.id, attemptId), eq(examAttempts.userId, userId)))
+    .limit(1);
+  return row ? toStored(row) : null;
 }
 
 /**

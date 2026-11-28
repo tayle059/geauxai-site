@@ -6,8 +6,19 @@ import { getViewerOrNull, canSeeAcademy } from '@/lib/visibility';
 import { getBadge, isRevoked, issueBadge, linkedInAddUrl } from '@/lib/learn/badges';
 import { getCourse } from '@/lib/learn/catalog';
 import { hasAccess } from '@/lib/learn/enrollment';
-import { cryptoRand, drawExam, gradeAttempt, parseAnswers, toClientExam, type ClientQuestion, type ExamResult } from '@/lib/learn/exam';
-import { findOwnedAttempt, insertAttempt, markSubmitted, type StoredAttempt } from '@/lib/learn/exam-store';
+import {
+  ANSWER_EVERY_QUESTION,
+  answersEveryQuestion,
+  cryptoRand,
+  drawExam,
+  gradeAttempt,
+  parseAnswers,
+  toClientExam,
+  type ClientQuestion,
+  type ExamIncomplete,
+  type ExamResult,
+} from '@/lib/learn/exam';
+import { findOwnedAttempt, findRecentOpenAttempt, insertAttempt, markSubmitted, type StoredAttempt } from '@/lib/learn/exam-store';
 import { courseProgress } from '@/lib/learn/progress';
 import { getQuestionBank } from '@/lib/learn/questions.server';
 import type { Course, Question } from '@/lib/learn/types';
@@ -16,6 +27,9 @@ import type { Course, Question } from '@/lib/learn/types';
 // are module-private. Every refusal throws the same generic error, so nothing reveals whether an
 // attempt or course exists or why it was refused.
 const UNAVAILABLE = 'This exam is not available.';
+
+/** An unsubmitted attempt started this recently is handed back instead of drawing new questions. */
+const REUSE_OPEN_ATTEMPT_MS = 30 * 60 * 1000;
 
 function refuse(): never {
   throw new Error(UNAVAILABLE);
@@ -68,13 +82,23 @@ async function storedResult(attempt: StoredAttempt, viewer: Viewer, course: Cour
 }
 
 /**
- * Starts a fresh attempt: draws new questions with shuffled options and stores the draw. There is no
- * limit on attempts and no wait between them. Returns only the attempt id and the questions as the
- * browser may see them (no answer key).
+ * Starts an attempt: draws new questions with shuffled options and stores the draw. There is no limit on
+ * attempts and no wait between them once one is submitted. An unsubmitted attempt the viewer started in
+ * the last 30 minutes is handed back instead (same id, same questions), so reloading the page cannot be
+ * used to re-roll the questions. Returns only the attempt id and the questions as the browser may see
+ * them (no answer key).
  */
 export async function startAttempt(courseSlug: string): Promise<{ attemptId: string; questions: ClientQuestion[] }> {
   const viewer = await visibleViewer();
   const { course, bank } = await examContext(viewer, courseSlug);
+
+  const open = await findRecentOpenAttempt(viewer.id, course.slug, new Date(Date.now() - REUSE_OPEN_ATTEMPT_MS));
+  if (open) {
+    const questions = toClientExam(bank, open.drawn);
+    // Reused only while every drawn question still exists in the bank as drawn.
+    if (questions.length === open.drawn.length && questions.length === course.examSize) return { attemptId: open.id, questions };
+  }
+
   const drawn = drawExam(bank, course.examSize, cryptoRand);
   const attemptId = randomUUID();
   await insertAttempt({ id: attemptId, userId: viewer.id, courseSlug: course.slug, drawn });
@@ -82,11 +106,13 @@ export async function startAttempt(courseSlug: string): Promise<{ attemptId: str
 }
 
 /**
- * Grades and stores an attempt, once. `answers` maps question id to the displayed option index. The
- * attempt must belong to the viewer; a second submit (or one racing the first) gets the stored first
- * result back unchanged. A pass issues the course badge. Never returns the correct answers.
+ * Grades and stores an attempt, once. `answers` maps question id to the displayed option index, and
+ * must answer every drawn question: otherwise nothing is graded or stored and the generic
+ * ANSWER_EVERY_QUESTION comes back. The attempt must belong to the viewer; a second submit (or one
+ * racing the first) gets the stored first result back unchanged. A pass issues the course badge.
+ * Never returns the correct answers.
  */
-export async function submitAttempt(attemptId: string, answers: Record<string, number>): Promise<ExamResult> {
+export async function submitAttempt(attemptId: string, answers: Record<string, number>): Promise<ExamResult | ExamIncomplete> {
   if (typeof attemptId !== 'string' || attemptId.length === 0 || attemptId.length > 36) refuse();
   const given = parseAnswers(answers);
   if (!given) refuse();
@@ -97,6 +123,7 @@ export async function submitAttempt(attemptId: string, answers: Record<string, n
   const { course, bank } = await examContext(viewer, attempt.courseSlug);
 
   if (attempt.submittedAt === null) {
+    if (!answersEveryQuestion(attempt.drawn, given)) return { incomplete: true, message: ANSWER_EVERY_QUESTION };
     const drawnIds = new Set(attempt.drawn.map((d) => d.qid));
     const kept = Object.fromEntries(Object.entries(given).filter(([qid]) => drawnIds.has(qid)));
     const graded = gradeAttempt(bank, attempt.drawn, kept);

@@ -81,6 +81,16 @@ describe('ExamForm', () => {
     expect((screen.getByRole('radio', { name: 'One B' }) as HTMLInputElement).checked).toBe(true);
   });
 
+  it('shows the server\'s "answer every question" note and keeps the answers when the server says one is missing', async () => {
+    mocks.submitAttempt.mockResolvedValue({ incomplete: true, message: 'Please answer every question.' });
+    const user = await startExam();
+    await answerAll(user);
+    await user.click(screen.getByRole('button', { name: 'Submit exam' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Please answer every question.');
+    expect(screen.queryByText(/You scored/)).toBeNull();
+    expect((screen.getByRole('radio', { name: 'Three D' }) as HTMLInputElement).checked).toBe(true);
+  });
+
   it('submits displayed indexes and shows the fail screen with lessons to review', async () => {
     mocks.submitAttempt.mockResolvedValue({ scorePct: 60, passed: false, reviewTopics: ['Lesson B', 'Unlinked topic'] });
     const user = await startExam();
