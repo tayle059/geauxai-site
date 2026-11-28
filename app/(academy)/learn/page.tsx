@@ -3,9 +3,13 @@ import Link from 'next/link';
 import { requireAcademy } from '@/lib/visibility';
 import { allLessons, getCourses } from '@/lib/learn/catalog';
 import { formatPrice } from '@/lib/learn/format';
+import { academyIsPublic, catalogMetadata } from '@/lib/learn/seo';
 
-// Static title only: no generateMetadata, so nothing here can run before the visibility guard. noindex comes from the group layout.
-export const metadata: Metadata = { title: 'Geaux AI Academy' };
+/** Behind the same guard as the page (R10). Indexable once public; noindex (as the group layout sets) while hidden. */
+export async function generateMetadata(): Promise<Metadata> {
+  await requireAcademy();
+  return catalogMetadata(academyIsPublic());
+}
 
 export default async function LearnPage() {
   await requireAcademy();

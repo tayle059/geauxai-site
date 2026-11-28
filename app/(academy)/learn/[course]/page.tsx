@@ -6,6 +6,7 @@ import { allLessons, getCourse } from '@/lib/learn/catalog';
 import { hasAccess } from '@/lib/learn/enrollment';
 import { formatPrice } from '@/lib/learn/format';
 import { buildProgress, completedLessonSlugs } from '@/lib/learn/progress';
+import { academyIsPublic, courseMetadata } from '@/lib/learn/seo';
 import CheckoutNotice from '@/components/academy/CheckoutNotice';
 import ProgressBar from '@/components/academy/ProgressBar';
 
@@ -15,16 +16,19 @@ const CHECK = (
   </svg>
 );
 
-// Static title only: no generateMetadata, so nothing here can run before the visibility guard. noindex comes from the group layout.
-export const metadata: Metadata = { title: 'Geaux AI Academy' };
-
-export default async function CoursePage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ course: string }>;
   searchParams: Promise<{ checkout?: string | string[] }>;
-}) {
+};
+
+/** Behind the same guard as the page (R10). Indexable once public, except drafts; noindex while hidden. */
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  await requireAcademy();
+  const { course: slug } = await params;
+  return courseMetadata(getCourse(slug), academyIsPublic());
+}
+
+export default async function CoursePage({ params, searchParams }: Props) {
   await requireAcademy();
   const viewer = await requireAcademy(); // cached per request: the viewer, once the gate has passed
   const { course: slug } = await params;
