@@ -28,6 +28,16 @@ export type GateDecision = 'pass' | 'not-found';
 /** Paths proxy.ts runs on. Kept here so the tests can check the decision covers each of them. */
 export const GATED_PREFIXES = ['/learn', '/account', '/badges', '/terms', '/api/auth', '/api/preview', '/api/stripe/webhook'] as const;
 
+/**
+ * Request header the proxy sets on a refused request ("closed"). next.config.mjs rewrites any request
+ * to a gated path that carries it to NOT_FOUND_PATH. The same names are spelled out there, because
+ * next.config.mjs cannot import TypeScript; a test keeps the two in step.
+ */
+export const GATE_HEADER = 'x-geaux-gate';
+
+/** A path no route matches, so Next answers it with the site's normal 404. */
+export const NOT_FOUND_PATH = '/__not-found';
+
 const normalise = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);

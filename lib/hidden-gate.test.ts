@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { gateDecision, GATED_PREFIXES, type GateEnv, type GateRequest } from './hidden-gate';
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GATE_HEADER, gateDecision, GATED_PREFIXES, NOT_FOUND_PATH, type GateEnv, type GateRequest } from './hidden-gate';
 import { previewCookieFor } from './preview-cookie';
 
 const SECRET = 'test-secret-test-secret-test-secret';
@@ -102,19 +103,85 @@ describe('endpoints that answer like an unknown route (hidden or public)', () =>
   });
 });
 
-describe('proxy.ts', () => {
-  const source = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'proxy.ts'), 'utf8');
+describe('proxy.ts and next.config.mjs together', () => {
+  const ROOT = path.resolve(import.meta.dirname, '..');
+  const source = fs.readFileSync(path.join(ROOT, 'proxy.ts'), 'utf8');
+  const matcher = (prefix: string) =>
+    prefix === '/terms' || prefix === '/api/preview' || prefix === '/api/stripe/webhook' ? prefix : `${prefix}/:path*`;
 
-  it('exports the proxy function Next 16 runs, and a matcher for every gated path', () => {
+  it('the proxy runs on every gated path', async () => {
+    const { config } = await import('@/proxy');
+    expect(config.matcher).toEqual(GATED_PREFIXES.map(matcher));
     expect(source).toMatch(/export\s+function\s+proxy\s*\(/);
-    for (const prefix of GATED_PREFIXES) {
-      const wildcard = prefix === '/terms' || prefix === '/api/preview' || prefix === '/api/stripe/webhook' ? `'${prefix}'` : `'${prefix}/:path*'`;
-      expect(source, prefix).toContain(wildcard);
-    }
   });
 
-  it('rewrites refused requests to a path that does not exist', () => {
-    expect(source).toContain("NextResponse.rewrite(new URL('/__not-found', request.url))");
-    expect(fs.existsSync(path.resolve(import.meta.dirname, '..', 'app', '__not-found'))).toBe(false);
+  it('next.config.mjs rewrites marked requests on exactly those paths to a path no route matches', async () => {
+    // @ts-expect-error next.config.mjs is plain JavaScript, with no type declarations.
+    const { default: nextConfig } = (await import('@/next.config.mjs')) as { default: { rewrites: () => Promise<{ beforeFiles: unknown[] }> } };
+    const rewrites = await nextConfig.rewrites();
+    expect(rewrites.beforeFiles).toEqual(
+      GATED_PREFIXES.map((prefix) => ({
+        source: matcher(prefix),
+        has: [{ type: 'header', key: GATE_HEADER, value: 'closed' }],
+        destination: NOT_FOUND_PATH,
+      })),
+    );
+    expect(fs.existsSync(path.join(ROOT, 'app', NOT_FOUND_PATH.slice(1)))).toBe(false);
+  });
+});
+
+describe('proxy', () => {
+  const ORIGIN = 'http://localhost:3000';
+  const request = (pathname: string, init: { method?: string; headers?: Record<string, string> } = {}) =>
+    new NextRequest(new URL(pathname, ORIGIN), { method: init.method ?? 'GET', headers: init.headers });
+
+  beforeEach(() => {
+    vi.stubEnv('LEARN_PUBLIC', 'false');
+    vi.stubEnv('LEARN_LAUNCHED', '');
+    vi.stubEnv('PREVIEW_KEY', KEY);
+    vi.stubEnv('BETTER_AUTH_SECRET', SECRET);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** The request headers the proxy hands on to the rest of Next, or null when it passes the request untouched. */
+  function forwarded(response: Response): Record<string, string> | null {
+    const names = response.headers.get('x-middleware-override-headers');
+    if (!names) return null;
+    return Object.fromEntries(names.split(',').map((name) => [name, response.headers.get(`x-middleware-request-${name}`) ?? '']));
+  }
+
+  it('marks a refused request with the gate header and never rewrites (no x-middleware-rewrite)', async () => {
+    const { proxy } = await import('@/proxy');
+    const response = proxy(request('/learn', { headers: { accept: 'text/html' } }));
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(forwarded(response)).toMatchObject({ [GATE_HEADER]: 'closed', accept: 'text/html' });
+  });
+
+  it('passes a cookie holder untouched, and strips a gate header a visitor sent themselves', async () => {
+    const { proxy } = await import('@/proxy');
+    const cookie = `geaux_preview=${COOKIE}`;
+    const clean = proxy(request('/account/sign-in', { headers: { cookie } }));
+    expect(clean.headers.get('x-middleware-next')).toBe('1');
+    expect(forwarded(clean)).toBeNull();
+
+    const spoofed = proxy(request('/account/sign-in', { headers: { cookie, [GATE_HEADER]: 'closed' } }));
+    expect(forwarded(spoofed)).not.toBeNull();
+    expect(forwarded(spoofed)).not.toHaveProperty(GATE_HEADER);
+  });
+
+  it('passes everything once public', async () => {
+    vi.stubEnv('LEARN_PUBLIC', 'true');
+    const { proxy } = await import('@/proxy');
+    const response = proxy(request('/learn'));
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(forwarded(response)).toBeNull();
+  });
+
+  it('marks a GET to the webhook even once public', async () => {
+    vi.stubEnv('LEARN_PUBLIC', 'true');
+    const { proxy } = await import('@/proxy');
+    expect(forwarded(proxy(request('/api/stripe/webhook')))).toMatchObject({ [GATE_HEADER]: 'closed' });
+    expect(forwarded(proxy(request('/api/stripe/webhook', { method: 'POST' })))).toBeNull();
   });
 });

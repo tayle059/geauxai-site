@@ -1,12 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { gateDecision } from '@/lib/hidden-gate';
+import { GATE_HEADER, gateDecision } from '@/lib/hidden-gate';
 import { PREVIEW_COOKIE } from '@/lib/preview-cookie';
 
 /**
- * Hidden-until-launch gate (Next 16's proxy, formerly middleware). A request the gate refuses is
- * rewritten to a path that does not exist, so the visitor gets exactly the 404 that /nope gets:
- * nothing from the academy's layouts, styles or route handlers is involved. Reads process.env
- * directly and imports nothing from lib/auth, lib/db, lib/access, lib/env or lib/visibility.
+ * Hidden-until-launch gate (Next 16's proxy, formerly middleware). Reads process.env directly and
+ * imports nothing from lib/auth, lib/db, lib/access, lib/env or lib/visibility.
+ *
+ * A refused request is not rewritten here: a proxy rewrite would add an x-middleware-rewrite header to
+ * the response and so tell a visitor this path is special. Instead the proxy only marks the request
+ * (GATE_HEADER: closed, a request header the visitor never sees) and lets it continue; next.config.mjs
+ * then rewrites marked requests to a path no route matches. That is a plain config rewrite, so the
+ * visitor gets exactly the response /nope gets: nothing from the academy's layouts, styles or route
+ * handlers is involved.
  */
 export function proxy(request: NextRequest): NextResponse {
   const decision = gateDecision(
@@ -23,8 +28,14 @@ export function proxy(request: NextRequest): NextResponse {
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     },
   );
-  if (decision === 'pass') return NextResponse.next();
-  return NextResponse.rewrite(new URL('/__not-found', request.url));
+  const marked = request.headers.get(GATE_HEADER) === 'closed';
+  if (decision === 'pass' && !marked) return NextResponse.next();
+
+  // Pass: drop a mark the visitor sent themselves. Refuse: set it.
+  const headers = new Headers(request.headers);
+  if (decision === 'pass') headers.delete(GATE_HEADER);
+  else headers.set(GATE_HEADER, 'closed');
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
