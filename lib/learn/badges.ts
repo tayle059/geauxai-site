@@ -51,7 +51,8 @@ function isDuplicateKey(error: unknown): boolean {
   return false;
 }
 
-const findBadgeId = async (userId: string, courseSlug: string): Promise<string | undefined> => {
+/** The id of the badge this student holds for the course (revoked or not), if any. */
+export const findBadgeId = async (userId: string, courseSlug: string): Promise<string | undefined> => {
   const [row] = await getDb()
     .select({ id: badges.id })
     .from(badges)

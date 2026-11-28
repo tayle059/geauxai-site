@@ -1,0 +1,78 @@
+/*
+ * Geaux AI Academy: final exam page.
+ * Built on the site tokens in app/globals.css. Mobile first: sized for 390px wide, no horizontal scroll.
+ */
+
+.exam-shell { display: grid; gap: var(--space-6); max-width: var(--prose-max); }
+
+/* rules */
+.exam-rules { display: grid; gap: var(--space-2); }
+.exam-rules h2 { font-size: var(--text-h3); line-height: var(--leading-h3); }
+.exam-rule-list { margin: 0; padding-left: 1.25em; display: grid; gap: var(--space-1); }
+.exam-held { padding: var(--space-2); border-left: 4px solid var(--color-accent-2); background: var(--color-surface); border-radius: var(--radius-sm); }
+
+.exam-start { display: grid; gap: var(--space-2); justify-items: start; }
+
+/* one question */
+.exam-question { gap: var(--space-3); }
+.exam-progress { display: grid; gap: var(--space-1); }
+.exam-count { font-size: var(--text-small); line-height: var(--leading-small); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-primary); }
+.exam-count:focus { outline: none; }
+.exam-count:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.exam-scenario { padding: var(--space-2); background: var(--color-base); border: var(--border); border-left: 4px solid var(--color-accent-2); border-radius: var(--radius-sm); }
+
+.exam-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.exam-prompt { padding: 0; margin-bottom: var(--space-2); font-family: var(--font-display); font-size: 1.375rem; line-height: 1.4; font-weight: 700; color: var(--color-text); overflow-wrap: anywhere; }
+.exam-options { display: grid; gap: var(--space-1); }
+
+.exam-option { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--space-2); align-items: center; min-height: var(--target-min); padding: var(--space-1) var(--space-2); cursor: pointer; background: var(--color-white); border: 2px solid var(--color-rule); border-radius: var(--radius-sm); transition: border-color 160ms ease, background-color 160ms ease; }
+.exam-option:hover { border-color: var(--color-primary); }
+/* The real radio stays in the accessibility tree and keyboard order; the letter bubble shows its state. */
+.exam-option input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.exam-option-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--color-primary); color: var(--color-primary); font-weight: 700; font-size: var(--text-small); }
+.exam-option-text { overflow-wrap: anywhere; }
+.exam-option:has(input:checked) { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, var(--color-white)); }
+.exam-option:has(input:checked) .exam-option-mark { background: var(--color-primary); color: var(--color-on-primary); }
+.exam-option:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+.exam-nudge { font-weight: 700; color: var(--color-error); }
+.exam-error { font-weight: 700; color: var(--color-error); }
+
+.exam-nav { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr); }
+.exam-nav .btn { width: 100%; white-space: normal; text-align: center; }
+@media (min-width: 640px) {
+  .exam-nav { display: flex; justify-content: flex-end; }
+  .exam-nav .btn { width: auto; }
+}
+
+/* results */
+.exam-result { gap: var(--space-3); }
+.exam-result h2 { font-size: var(--text-h3); line-height: var(--leading-h3); }
+.exam-result h2:focus { outline: none; }
+.exam-result h2:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.exam-result-lead { font-size: var(--text-lead); line-height: var(--leading-lead); }
+.exam-review { display: grid; gap: var(--space-1); }
+.exam-review h3 { font-size: 1.25rem; line-height: 1.4; }
+.exam-review ul { margin: 0; padding-left: 1.25em; display: grid; gap: var(--space-1); }
+.exam-review a { font-weight: 700; overflow-wrap: anywhere; }
+.exam-actions { display: grid; gap: var(--space-2); }
+.exam-actions .btn { width: 100%; white-space: normal; text-align: center; }
+@media (min-width: 640px) {
+  .exam-actions { display: flex; flex-wrap: wrap; }
+  .exam-actions .btn { width: auto; }
+}
+
+.exam-pass { border-top-color: var(--color-accent-2); }
+.exam-pass-art { display: flex; justify-content: center; }
+.exam-pass-art svg { width: 100%; max-width: 200px; height: auto; filter: drop-shadow(0 12px 20px rgba(30, 43, 36, 0.2)); }
+.exam-pass-body { display: grid; gap: var(--space-2); min-width: 0; }
+@media (min-width: 640px) {
+  .exam-pass { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: var(--space-4); }
+}
+
+.exam-locked { max-width: var(--prose-max); }
+.exam-locked .btn { align-self: start; white-space: normal; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .exam-option { transition: none; }
+}
