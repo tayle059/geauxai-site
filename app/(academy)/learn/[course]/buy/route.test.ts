@@ -149,11 +149,16 @@ describe('POST /learn/[course]/buy', () => {
       automatic_tax: { enabled: true },
       customer_email: 'buyer-1@example.com',
       client_reference_id: 'buyer-1',
-      metadata: { courseSlug: 'fixture', userId: 'buyer-1' },
+      metadata: { courseSlug: 'fixture', userId: 'buyer-1', priceCents: '4900' },
+      expires_at: expect.any(Number),
       success_url: 'https://geauxai.tech/account?purchased=fixture',
       cancel_url: 'https://geauxai.tech/learn/fixture',
     });
     expect(options.idempotencyKey).toMatch(/^checkout-buyer-1-fixture-4900-\d+$/);
+    // About an hour (60-70 minutes, from the end of the click window): well above Stripe's 30-minute minimum.
+    const minutesLeft = (params.expires_at - Date.now() / 1000) / 60;
+    expect(minutesLeft).toBeGreaterThan(59);
+    expect(minutesLeft).toBeLessThanOrEqual(70);
   });
 
   it('a double click reuses the same idempotency key', async () => {
@@ -170,6 +175,8 @@ describe('POST /learn/[course]/buy', () => {
       vi.useRealTimers();
     }
     expect(create.mock.calls[0][1].idempotencyKey).toBe(create.mock.calls[1][1].idempotencyKey);
+    // Stripe rejects a reused key whose parameters differ, so both clicks must send identical params.
+    expect(create.mock.calls[0][0]).toEqual(create.mock.calls[1][0]);
   });
 
   it('sends the buyer back to the course with a notice when Stripe errors', async () => {

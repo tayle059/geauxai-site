@@ -32,7 +32,7 @@ function session(id: string, userId: string, over: Record<string, unknown> = {})
     amount_total: 4900,
     currency: 'usd',
     client_reference_id: userId,
-    metadata: { courseSlug: 'fixture', userId },
+    metadata: { courseSlug: 'fixture', userId, priceCents: '4900' },
     payment_intent: `pi_${id}`,
     ...over,
   } as unknown as Stripe.Checkout.Session;
@@ -89,23 +89,64 @@ describe('fulfillCheckout', () => {
     expect((await ordersFor('u-tax'))[0].amountCents).toBe(5302);
   });
 
+  it('an unpaid session (delayed payment method) grants nothing and records nothing, logged at info', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    expect(await orders.fulfillCheckout(session('cs_unpaid', 'u-unpaid', { payment_status: 'unpaid' }))).toBe('ignored');
+    expect(await ordersFor('u-unpaid')).toHaveLength(0);
+    expect(await enrollmentsFor('u-unpaid')).toHaveLength(0);
+    expect(info.mock.calls[0].join(' ')).toMatch(/cs_unpaid not fulfilled yet: payment_status unpaid/);
+    info.mockRestore();
+  });
+
   it.each([
-    ['unpaid', { payment_status: 'unpaid' }],
-    ['unknown course', { metadata: { courseSlug: 'no-such-course', userId: 'u-bad' } }],
-    ['amount below the price', { amount_total: 100 }],
+    ['unknown course', { metadata: { courseSlug: 'no-such-course', userId: 'u-bad', priceCents: '4900' } }],
+    ['amount below the price charged at creation', { amount_total: 100 }],
     ['missing amount', { amount_total: null }],
     ['another currency', { currency: 'eur' }],
-    ['missing user', { client_reference_id: null, metadata: { courseSlug: 'fixture' } }],
-    ['user mismatch', { metadata: { courseSlug: 'fixture', userId: 'someone-else' } }],
+    ['missing user', { client_reference_id: null, metadata: { courseSlug: 'fixture', priceCents: '4900' } }],
+    ['user mismatch', { metadata: { courseSlug: 'fixture', userId: 'someone-else', priceCents: '4900' } }],
+    ['no priceCents in metadata', { metadata: { courseSlug: 'fixture', userId: 'u-bad' } }],
+    ['a malformed priceCents', { metadata: { courseSlug: 'fixture', userId: 'u-bad', priceCents: '49.00' } }],
+    ['a zero priceCents', { metadata: { courseSlug: 'fixture', userId: 'u-bad', priceCents: '0' } }],
     ['no payment intent', { payment_intent: null }],
-  ])('grants nothing for a session with %s', async (_label, over) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await orders.fulfillCheckout(session(`cs_bad_${randomUUID()}`, 'u-bad', over))).toBe('ignored');
-    expect(await ordersFor('u-bad')).toHaveLength(0);
+  ])('a paid session with %s grants nothing but leaves a review order', async (_label, over) => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const id = `cs_bad_${randomUUID()}`;
+    expect(await orders.fulfillCheckout(session(id, 'u-bad', over))).toBe('review');
+    // Twice: still one review row.
+    expect(await orders.fulfillCheckout(session(id, 'u-bad', over))).toBe('review');
+    const rows = await db().select().from(schema.orders).where(eq(schema.orders.stripeSessionId, id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'review', kind: 'purchase', receiptUrl: null });
     expect(await enrollmentsFor('u-bad')).toHaveLength(0);
-    // Paid-but-unusable sessions are logged for follow-up; an unpaid one is routine.
-    expect(warn).toHaveBeenCalledTimes((over as { payment_status?: string }).payment_status === 'unpaid' ? 0 : 1);
-    warn.mockRestore();
+    // One line per attempt, naming the session and the reason, with no email or name in it.
+    expect(errors.mock.calls[0].join(' ')).toMatch(new RegExp(`paid session ${id} granted nothing and needs review: `));
+    expect(errors.mock.calls[0].join(' ')).not.toMatch(/@/);
+    errors.mockRestore();
+  });
+
+  it('a review order keeps what is known about the purchase', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await orders.fulfillCheckout(session('cs_review_known', 'u-review', { amount_total: 1000 }));
+    expect(await ordersFor('u-review')).toMatchObject([
+      {
+        status: 'review',
+        courseSlug: 'fixture',
+        stripeSessionId: 'cs_review_known',
+        stripePaymentIntentId: 'pi_cs_review_known',
+        amountCents: 1000,
+        currency: 'usd',
+      },
+    ]);
+    errors.mockRestore();
+  });
+
+  it('grants at the price stamped at creation, even after the course price changed', async () => {
+    // The fixture course now costs 4900; this session was opened when it cost 3900.
+    const old = session('cs_old_price', 'u-old-price', { amount_total: 3900, metadata: { courseSlug: 'fixture', userId: 'u-old-price', priceCents: '3900' } });
+    expect(await orders.fulfillCheckout(old)).toBe('fulfilled');
+    expect(await ordersFor('u-old-price')).toMatchObject([{ status: 'paid', amountCents: 3900 }]);
+    expect((await enrollmentsFor('u-old-price'))[0].status).toBe('active');
   });
 
   it('accepts an expanded payment intent object', async () => {

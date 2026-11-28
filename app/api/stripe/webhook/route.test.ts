@@ -41,7 +41,7 @@ function completedSession(sessionId: string, userId: string, pi: string, over: R
     amount_total: 4900,
     currency: 'usd',
     client_reference_id: userId,
-    metadata: { courseSlug: 'fixture', userId },
+    metadata: { courseSlug: 'fixture', userId, priceCents: '4900' },
     payment_intent: pi,
     ...over,
   };
@@ -182,11 +182,65 @@ describe('POST /api/stripe/webhook', () => {
     expect((await enrollmentsFor('u-dis-early')).filter((e) => e.status === 'active')).toHaveLength(0);
   });
 
-  it('an unpaid session grants nothing', async () => {
-    const evt = event('checkout.session.completed', completedSession('cs_unpaid', 'u-unpaid', 'pi_unpaid', { payment_status: 'unpaid' }));
-    expect((await deliver(evt)).status).toBe(200);
+  it('an unpaid completion grants nothing, then async_payment_succeeded grants', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const pending = completedSession('cs_unpaid', 'u-unpaid', 'pi_unpaid', { payment_status: 'unpaid' });
+    const completed = event('checkout.session.completed', pending);
+    expect((await deliver(completed)).status).toBe(200);
     expect(await ordersFor('u-unpaid')).toHaveLength(0);
     expect(await enrollmentsFor('u-unpaid')).toHaveLength(0);
+    expect(await eventRows(completed.id)).toHaveLength(1);
+    expect(info).toHaveBeenCalled(); // never silent
+
+    // The bank debit clears later: same session, now paid.
+    const paid = completedSession('cs_unpaid', 'u-unpaid', 'pi_unpaid');
+    expect((await deliver(event('checkout.session.async_payment_succeeded', paid))).status).toBe(200);
+    expect(await ordersFor('u-unpaid')).toMatchObject([
+      { status: 'paid', stripeSessionId: 'cs_unpaid', receiptUrl: 'https://pay.stripe.com/receipts/pi_unpaid' },
+    ]);
+    expect((await enrollmentsFor('u-unpaid'))[0].status).toBe('active');
+  });
+
+  it('async_payment_succeeded alone grants access', async () => {
+    const res = await deliver(event('checkout.session.async_payment_succeeded', completedSession('cs_async', 'u-async', 'pi_async')));
+    expect(res.status).toBe(200);
+    expect(await ordersFor('u-async')).toMatchObject([{ status: 'paid' }]);
+    expect((await enrollmentsFor('u-async'))[0].status).toBe('active');
+  });
+
+  it('async_payment_failed grants nothing and records the event', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const failed = completedSession('cs_async_fail', 'u-async-fail', 'pi_async_fail', { payment_status: 'unpaid' });
+    const evt = event('checkout.session.async_payment_failed', failed);
+    expect((await deliver(evt)).status).toBe(200);
+    expect(await ordersFor('u-async-fail')).toHaveLength(0);
+    expect(await enrollmentsFor('u-async-fail')).toHaveLength(0);
+    expect(await eventRows(evt.id)).toHaveLength(1);
+    expect(info.mock.calls[0].join(' ')).toMatch(/cs_async_fail: delayed payment failed/);
+  });
+
+  it('a price change after the session opened still grants at the price stamped in metadata', async () => {
+    // The course costs 4900 now; this session was created at 3900 and paid 3900.
+    const old = completedSession('cs_old', 'u-old', 'pi_old', {
+      amount_total: 3900,
+      metadata: { courseSlug: 'fixture', userId: 'u-old', priceCents: '3900' },
+    });
+    expect((await deliver(event('checkout.session.completed', old))).status).toBe(200);
+    expect(await ordersFor('u-old')).toMatchObject([{ status: 'paid', amountCents: 3900 }]);
+    expect((await enrollmentsFor('u-old'))[0].status).toBe('active');
+  });
+
+  it('a paid amount below metadata.priceCents leaves a review order, no enrollment, and records the event', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const evt = event('checkout.session.completed', completedSession('cs_short', 'u-short', 'pi_short', { amount_total: 4000 }));
+    expect((await deliver(evt)).status).toBe(200);
+    expect(await ordersFor('u-short')).toMatchObject([
+      { status: 'review', stripeSessionId: 'cs_short', stripePaymentIntentId: 'pi_short', amountCents: 4000, currency: 'usd' },
+    ]);
+    expect(await enrollmentsFor('u-short')).toHaveLength(0);
+    expect(await eventRows(evt.id)).toHaveLength(1);
+    expect(errors.mock.calls[0].join(' ')).toMatch(/cs_short granted nothing and needs review: amount 4000 below the 4900/);
+    expect(retrieve).not.toHaveBeenCalled(); // no receipt lookup for a session that grants nothing
   });
 
   it('still fulfills when the receipt lookup fails, leaving receiptUrl null', async () => {

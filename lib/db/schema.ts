@@ -119,7 +119,9 @@ export const orders = mysqlTable(
     amountCents: int('amount_cents').notNull(),
     currency: varchar('currency', { length: 3 }).notNull(),
     receiptUrl: varchar('receipt_url', { length: 1024 }),
-    status: varchar('status', { length: 16, enum: ['paid', 'refunded', 'disputed', 'comp'] }).notNull(),
+    // paid / refunded / disputed / comp, plus 'review': Stripe took the money but the session granted
+    // nothing (bad metadata, amount or currency). No enrollment; the admin view lists these for a person.
+    status: varchar('status', { length: 16, enum: ['paid', 'refunded', 'disputed', 'comp', 'review'] }).notNull(),
     createdAt: createdAt('created_at'),
   },
   (t) => [

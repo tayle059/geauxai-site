@@ -39,13 +39,20 @@ function isDuplicateKey(error: unknown): boolean {
   return false;
 }
 
+/** Sessions expire about an hour after creation (Stripe's minimum is 30 minutes, default 24 hours). */
+const SESSION_LIFETIME_S = 60 * 60;
+
 /**
  * Creates a Checkout Session for one course and returns its URL. The idempotency key covers the
- * viewer, course, price and a 10-minute window, so a double click reuses the first session.
+ * viewer, course, price and a 10-minute window, so a double click reuses the first session. Every
+ * parameter is derived from those (expires_at from the window's end), because Stripe rejects a
+ * reused key whose parameters differ. The price charged is stamped into metadata: fulfillment
+ * compares against it, so changing a course price never strands a session opened at the old one.
  */
 export async function startCheckout(viewer: Viewer, course: Course): Promise<string> {
   const base = env.BETTER_AUTH_URL.replace(/\/+$/, '');
   const bucket = Math.floor(Date.now() / CHECKOUT_WINDOW_MS);
+  const expiresAt = Math.floor(((bucket + 1) * CHECKOUT_WINDOW_MS) / 1000) + SESSION_LIFETIME_S; // 60-70 minutes from now
   const session = await stripe.checkout.sessions.create(
     {
       mode: 'payment',
@@ -62,7 +69,8 @@ export async function startCheckout(viewer: Viewer, course: Course): Promise<str
       automatic_tax: { enabled: true },
       customer_email: viewer.email,
       client_reference_id: viewer.id,
-      metadata: { courseSlug: course.slug, userId: viewer.id },
+      metadata: { courseSlug: course.slug, userId: viewer.id, priceCents: String(course.priceCents) },
+      expires_at: expiresAt,
       success_url: `${base}/account?purchased=${course.slug}`,
       cancel_url: `${base}/learn/${course.slug}`,
     },
@@ -74,24 +82,74 @@ export async function startCheckout(viewer: Viewer, course: Course): Promise<str
 
 type Grant = { userId: string; courseSlug: string; paymentIntentId: string; amountCents: number; currency: string };
 
+/** Why a session grants nothing. `paid: true` means money was taken, so a person must look at it. */
+type NoGrant = { paid: boolean; reason: string };
+
 /**
- * What a completed session grants, trusting only Stripe's data: the user and course we put in the
- * session, a known course, and at least the course price actually paid in USD. Returns a reason
- * string when the session grants nothing.
+ * What a session grants, trusting only Stripe's data: the user and course we put in the session,
+ * a known course, USD, and at least the price stamped into its metadata at creation (only our
+ * secret key can set metadata). The course's current price is deliberately not used: it may have
+ * changed while the session was open.
  */
-function readGrant(session: Stripe.Checkout.Session): Grant | string {
-  if (session.mode !== 'payment' || session.payment_status !== 'paid') return 'not paid';
+function readGrant(session: Stripe.Checkout.Session): Grant | NoGrant {
+  if (session.mode !== 'payment') return { paid: false, reason: `mode ${session.mode}` };
+  if (session.payment_status !== 'paid') return { paid: false, reason: `payment_status ${session.payment_status}` };
+  const review = (reason: string): NoGrant => ({ paid: true, reason });
   const userId = session.client_reference_id;
   const courseSlug = session.metadata?.courseSlug;
-  if (!userId || !courseSlug) return 'missing user or course';
-  if (session.metadata?.userId !== userId) return 'user mismatch';
-  const course = getCourse(courseSlug);
-  if (!course) return `unknown course ${courseSlug}`;
-  if (session.currency !== 'usd') return `unexpected currency ${session.currency}`;
-  if (session.amount_total == null || session.amount_total < course.priceCents) return `amount ${session.amount_total} below price`;
+  if (!userId || !courseSlug) return review('missing user or course');
+  if (session.metadata?.userId !== userId) return review('user mismatch');
+  if (!getCourse(courseSlug)) return review('unknown course');
+  const priceText = session.metadata?.priceCents ?? '';
+  const priceCents = /^[1-9]\d{0,8}$/.test(priceText) ? Number(priceText) : NaN;
+  if (!Number.isSafeInteger(priceCents)) return review('missing or malformed metadata.priceCents');
+  if (session.currency !== 'usd') return review(`unexpected currency ${session.currency}`);
+  if (session.amount_total == null || session.amount_total < priceCents) {
+    return review(`amount ${session.amount_total} below the ${priceCents} charged at creation`);
+  }
   const paymentIntentId = idOf(session.payment_intent);
-  if (!paymentIntentId) return 'no payment intent';
+  if (!paymentIntentId) return review('no payment intent');
   return { userId, courseSlug, paymentIntentId, amountCents: session.amount_total, currency: session.currency };
+}
+
+const isGrant = (value: Grant | NoGrant): value is Grant => 'paymentIntentId' in value;
+
+/**
+ * A paid session that grants nothing must not vanish: it becomes an order with status 'review'
+ * (no enrollment) that the admin view lists. Idempotent per session. When a refund or dispute
+ * already left a placeholder for its payment intent, that placeholder is filled in instead (the
+ * money is already back or contested, so there is nothing left to review).
+ */
+async function recordForReview(tx: Tx, session: Stripe.Checkout.Session, reason: string): Promise<void> {
+  const paymentIntentId = idOf(session.payment_intent);
+  const found = await tx
+    .select()
+    .from(orders)
+    .where(
+      paymentIntentId
+        ? or(eq(orders.stripeSessionId, session.id), eq(orders.stripePaymentIntentId, paymentIntentId))
+        : eq(orders.stripeSessionId, session.id),
+    )
+    .for('update');
+  // Column-safe copies of what is known (values come from our own session, but must never break the insert).
+  const details = {
+    userId: (session.client_reference_id ?? '').slice(0, 36),
+    courseSlug: (session.metadata?.courseSlug ?? '').slice(0, 100),
+    kind: 'purchase' as const,
+    stripeSessionId: session.id,
+    stripePaymentIntentId: paymentIntentId,
+    amountCents: session.amount_total ?? 0,
+    currency: (session.currency ?? '').slice(0, 3),
+  };
+  if (found.some((o) => o.stripeSessionId === session.id)) return;
+  const placeholder = found[0];
+  if (placeholder) {
+    await tx.update(orders).set(details).where(eq(orders.id, placeholder.id));
+  } else {
+    await tx.insert(orders).values({ ...details, id: randomUUID(), receiptUrl: null, status: 'review', createdAt: new Date() });
+  }
+  // One line, no personal data: the session id leads to everything else in the Stripe dashboard.
+  console.error(`[stripe] paid session ${session.id} granted nothing and needs review: ${reason}`);
 }
 
 /** Locks and returns the user's enrollment row for a course, if any. */
@@ -115,18 +173,25 @@ async function activate(tx: Tx, userId: string, courseSlug: string, orderId: str
 }
 
 /**
- * Upserts the order for a completed Checkout Session (by session id, or the placeholder a refund or
- * dispute left for its payment intent) and activates the enrollment. A refunded or disputed order
- * never activates access: it is only filled in from the session. Returns 'ignored' when nothing
- * was granted.
+ * Upserts the order for a paid Checkout Session (by session id, or the placeholder a refund or
+ * dispute left for its payment intent) and activates the enrollment. Called for
+ * `checkout.session.completed` and, for delayed payment methods, `async_payment_succeeded`.
+ * A refunded or disputed order never activates access: it is only filled in from the session.
+ * Returns 'ignored' when nothing was granted (not paid yet, or already refunded/disputed) and
+ * 'review' when money was taken but the session grants nothing (see recordForReview).
  */
 export async function fulfillCheckout(
   session: Stripe.Checkout.Session,
   { receiptUrl, tx }: { receiptUrl?: string | null; tx?: Tx } = {},
-): Promise<'fulfilled' | 'ignored'> {
+): Promise<'fulfilled' | 'ignored' | 'review'> {
   const grant = readGrant(session);
-  if (typeof grant === 'string') {
-    if (session.payment_status === 'paid') console.warn(`[stripe] session ${session.id} grants nothing: ${grant}`);
+  if (!isGrant(grant)) {
+    if (grant.paid) {
+      await run(tx, (tx) => recordForReview(tx, session, grant.reason));
+      return 'review';
+    }
+    // Routine for delayed methods (bank debits, transfers): async_payment_succeeded follows.
+    console.info(`[stripe] session ${session.id} not fulfilled yet: ${grant.reason}`);
     return 'ignored';
   }
   return run(tx, async (tx) => {
@@ -281,9 +346,9 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<'processed
   if (seen.length > 0) return 'duplicate';
 
   let receiptUrl: string | null = null;
-  if (event.type === 'checkout.session.completed') {
+  if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     const grant = readGrant(event.data.object);
-    if (typeof grant !== 'string') receiptUrl = await fetchReceiptUrl(grant.paymentIntentId);
+    if (isGrant(grant)) receiptUrl = await fetchReceiptUrl(grant.paymentIntentId);
   }
 
   return db.transaction(async (tx) => {
@@ -295,8 +360,13 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<'processed
     }
 
     switch (event.type) {
+      // A delayed payment method completes the session unpaid; the money arrives with async_payment_succeeded.
       case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
         await fulfillCheckout(event.data.object, { receiptUrl, tx });
+        break;
+      case 'checkout.session.async_payment_failed':
+        console.info(`[stripe] session ${event.data.object.id}: delayed payment failed, nothing granted`);
         break;
       case 'charge.refunded': {
         const charge = event.data.object;
