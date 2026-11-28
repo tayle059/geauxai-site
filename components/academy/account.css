@@ -1,0 +1,45 @@
+/*
+ * Geaux AI Academy: student dashboard and admin view.
+ * Built on the site tokens in app/globals.css. Mobile first: sized for 390px wide, no horizontal page scroll
+ * (wide tables scroll inside their own container).
+ */
+
+.account-stack { display: grid; gap: var(--space-6); min-width: 0; }
+.account-block { display: grid; gap: var(--space-2); min-width: 0; align-content: start; }
+.account-block h2, .account-stack .card h2 { font-size: var(--text-h3); line-height: var(--leading-h3); margin: 0; }
+.account-narrow { max-width: 560px; gap: var(--space-3); }
+.account-email { overflow-wrap: anywhere; }
+.account-notice { margin: 0; }
+.account-notice a { font-weight: 700; }
+
+.account-grid { display: grid; gap: var(--space-3); }
+.account-grid .card h3 { margin: 0; overflow-wrap: anywhere; }
+.account-grid .btn { white-space: normal; text-align: center; }
+@media (min-width: 768px) { .account-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.account-badges { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+@media (min-width: 640px) { .account-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.account-badge { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: var(--border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text); text-decoration: none; min-width: 0; }
+.account-badge:hover { border-color: var(--color-primary); }
+.account-badge svg { flex: none; width: 88px; height: 88px; }
+.account-badge.is-revoked svg { filter: grayscale(1) opacity(0.55); }
+.account-badge-text { display: grid; gap: var(--space-half); min-width: 0; overflow-wrap: anywhere; }
+
+.account-signout { display: grid; gap: var(--space-1); justify-items: start; }
+
+/* tables scroll inside their own container, never the page */
+.table-scroll { max-width: 100%; overflow-x: auto; border: var(--border); border-radius: var(--radius-sm); background: var(--color-white); }
+.table-scroll:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: var(--text-small); line-height: var(--leading-small); }
+.admin-table th, .admin-table td { padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; border-bottom: var(--border); }
+.admin-table th { white-space: nowrap; background: var(--color-surface); font-weight: 700; }
+.admin-table td { min-width: 6rem; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table code { font-size: 0.85em; overflow-wrap: anywhere; word-break: break-all; }
+
+.account-attention { border-top-color: var(--color-error); border-color: var(--color-error); gap: var(--space-2); }
+.account-attention h2 { color: var(--color-error); }
+
+.account-two { display: grid; gap: var(--space-3); min-width: 0; align-items: start; }
+@media (min-width: 900px) { .account-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.account-two .card .form { margin-top: var(--space-1); }
