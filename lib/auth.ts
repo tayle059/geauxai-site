@@ -1,3 +1,4 @@
+import 'server-only';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
@@ -32,11 +33,50 @@ export function authIpAddressOptions(): { ipAddressHeaders: string[]; trustedPro
   return { ipAddressHeaders: [header], ...(proxies.length ? { trustedProxies: proxies } : {}) };
 }
 
+/** Longest account name, after trimming. Badges print it, so it has to fit. */
+export const NAME_MAX = 80;
+
+const INVALID_NAME = () =>
+  new APIError('BAD_REQUEST', { message: `Please enter a name between 1 and ${NAME_MAX} characters.`, code: 'INVALID_NAME' });
+
+/** The trimmed name, or a clear 400 when it is empty or longer than NAME_MAX after trimming. */
+function checkedName(name: unknown): string {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (trimmed.length < 1 || trimmed.length > NAME_MAX) throw INVALID_NAME();
+  return trimmed;
+}
+
+/**
+ * Before a user is created. While the academy is hidden only admins may create accounts. This is a
+ * 400, not a 403: with requireEmailVerification on, Better Auth turns a 403 from this hook into a
+ * fake "sign-up succeeded" response, which would hide the rejection from callers. Then the name is
+ * trimmed and held to 1-80 characters, the same rule the account page enforces in the browser.
+ */
+export async function beforeUserCreate<T extends { email: string; name: unknown }>(user: T): Promise<{ data: T & { name: string } }> {
+  if (!isLearnPublic() && !isAdminEmail(user.email)) {
+    throw new APIError('BAD_REQUEST', { message: 'Sign-up is not open yet.', code: 'SIGNUP_CLOSED' });
+  }
+  return { data: { ...user, name: checkedName(user.name) } };
+}
+
+/** Before a user is updated: a new name is trimmed and held to 1-80 characters. Other updates pass. */
+export async function beforeUserUpdate<T extends Record<string, unknown>>(data: T): Promise<{ data: T } | void> {
+  if (!('name' in data) || data.name === undefined) return;
+  return { data: { ...data, name: checkedName(data.name) } };
+}
+
+/** A send failure, logged without the recipient or the error text (which can echo addresses). */
+function logMailFailure(error: unknown): void {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  const label = typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : error instanceof Error ? error.name : 'unknown error';
+  console.error(`[auth] email failed to send: ${label}`);
+}
+
 function createAuth() {
   // Mail is deliberately not awaited: waiting on the mail server would make "this address has an
   // account" visible from response times. Failures are logged instead of surfacing to the caller.
   const send = (message: Parameters<typeof sendMail>[0]) => {
-    sendMail(message).catch((error: unknown) => console.error('[auth] email failed to send', error));
+    sendMail(message).catch(logMailFailure);
   };
 
   return betterAuth({
@@ -76,16 +116,8 @@ function createAuth() {
     advanced: { ipAddress: authIpAddressOptions() },
     databaseHooks: {
       user: {
-        create: {
-          // While the academy is hidden only admins may create accounts. This is a 400, not a 403:
-          // with requireEmailVerification on, Better Auth turns a 403 from this hook into a fake
-          // "sign-up succeeded" response, which would hide the rejection from callers.
-          before: async (user) => {
-            if (!isLearnPublic() && !isAdminEmail(user.email)) {
-              throw new APIError('BAD_REQUEST', { message: 'Sign-up is not open yet.', code: 'SIGNUP_CLOSED' });
-            }
-          },
-        },
+        create: { before: beforeUserCreate },
+        update: { before: beforeUserUpdate },
       },
     },
     // Keep nextCookies last so server actions can set the session cookie.

@@ -12,6 +12,7 @@ vi.mock('@/lib/mail', async (importOriginal) => ({
 
 const ADMIN = 'owner@geauxai.tech';
 const SECOND_ADMIN = 'second@geauxai.tech';
+const THIRD_ADMIN = 'third@geauxai.tech';
 const PASSWORD = 'a-long-test-password';
 
 type MailArg = { to: string; subject: string; text: string; html: string };
@@ -32,7 +33,7 @@ beforeAll(async () => {
     STRIPE_WEBHOOK_SECRET: 'whsec_x',
     BUNNY_LIBRARY_ID: '1',
     BUNNY_TOKEN_KEY: 'k',
-    ADMIN_EMAILS: `${ADMIN}, ${SECOND_ADMIN}`,
+    ADMIN_EMAILS: `${ADMIN}, ${SECOND_ADMIN}, ${THIRD_ADMIN}`,
     PREVIEW_KEY: 'p',
     LEARN_PUBLIC: 'false',
   };
@@ -153,6 +154,55 @@ describe('accounts', () => {
 
     expect(await db().select().from(schema.session).where(eq(schema.session.userId, owner.id))).toHaveLength(0);
     await expect(auth.api.signInEmail({ body: { email: ADMIN, password: 'a-brand-new-password' } })).resolves.toBeTruthy();
+  });
+});
+
+describe('names are 1-80 characters after trimming, enforced on the server', () => {
+  it('sign-up rejects an empty or over-long name with a clear 400 and creates no user', async () => {
+    for (const name of ['   ', 'x'.repeat(81)]) {
+      await expect(auth.api.signUpEmail({ body: { name, email: THIRD_ADMIN, password: PASSWORD } })).rejects.toMatchObject({
+        status: 'BAD_REQUEST',
+        body: { code: 'INVALID_NAME', message: 'Please enter a name between 1 and 80 characters.' },
+      });
+    }
+    expect(await db().select().from(schema.user).where(eq(schema.user.email, THIRD_ADMIN))).toHaveLength(0);
+  });
+
+  it('sign-up stores the trimmed name', async () => {
+    await auth.api.signUpEmail({ body: { name: `  ${'y'.repeat(80)}  `, email: THIRD_ADMIN, password: PASSWORD } });
+    const [third] = await db().select().from(schema.user).where(eq(schema.user.email, THIRD_ADMIN));
+    expect(third.name).toBe('y'.repeat(80));
+  });
+
+  it('updating the name is held to the same rule; other updates pass', async () => {
+    const { headers } = await auth.api.signInEmail({ body: { email: ADMIN, password: 'a-brand-new-password' }, returnHeaders: true });
+    const cookie = (headers.get('set-cookie') ?? '')
+      .split(/,(?=\s*[\w.-]+=)/)
+      .map((part) => part.split(';')[0].trim())
+      .join('; ');
+    const asOwner = new Headers({ cookie });
+    for (const name of ['', '   ', 'z'.repeat(81)]) {
+      await expect(auth.api.updateUser({ body: { name }, headers: asOwner })).rejects.toMatchObject({ body: { code: 'INVALID_NAME' } });
+    }
+    await auth.api.updateUser({ body: { name: '  Pat Owner  ' }, headers: asOwner });
+    const [owner] = await db().select().from(schema.user).where(eq(schema.user.email, ADMIN));
+    expect(owner.name).toBe('Pat Owner');
+    await auth.api.updateUser({ body: { image: 'https://example.com/a.png' }, headers: asOwner });
+    expect((await db().select().from(schema.user).where(eq(schema.user.email, ADMIN)))[0].name).toBe('Pat Owner');
+  });
+});
+
+describe('mail failures', () => {
+  it('are logged with the error code only: no recipient and no error text', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = Object.assign(new Error(`Can't send mail - all recipients were rejected: 550 <${ADMIN}> unknown`), { code: 'EENVELOPE' });
+    sendMail.mockRejectedValueOnce(failure);
+    await auth.api.requestPasswordReset({ body: { email: ADMIN, redirectTo: '/account/reset' } });
+    await vi.waitFor(() => expect(errors).toHaveBeenCalled());
+    const logged = errors.mock.calls.flat().map(String).join(' ');
+    expect(logged).toBe('[auth] email failed to send: EENVELOPE');
+    expect(logged).not.toContain('@');
+    errors.mockRestore();
   });
 });
 
