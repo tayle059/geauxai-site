@@ -14,7 +14,8 @@ export type LessonRef = {
 export type Module = {
   slug: string;
   title: string;
-  videoId?: string;
+  /** File name of the module introduction video in private-videos/<course slug>/, e.g. "module-1-intro.mp4". */
+  video?: string;
   /** Three short takeaways shown after the module's lessons. */
   recap: string[];
   lessons: LessonRef[];

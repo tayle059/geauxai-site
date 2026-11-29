@@ -58,3 +58,17 @@ Amends: `2026-11-27-online-courses-design.md`, which put the academy inside geau
 - **Domain redirects:** the `.org` and `.online` redirects, set once the `.com` site exists.
 - **Support contact:** a direct support contact on the academy domain, which Stripe's website review
   expects. For now pages link to geauxai.tech/contact.
+
+## Update, 2026-11-28: no Bunny Stream
+
+Elizabeth chose not to use Bunny. Module videos now work like this:
+
+- **Where they live:** plain MP4 files in `private-videos/<course slug>/`. They are left out of git and shipped
+  in the deploy archive. The standalone build copies them in through `outputFileTracingIncludes`.
+- **How they play:** they are served by the academy at `/learn/<course>/video/<file>`.
+- **Who can play them:** only viewers who can open the course (enrolled students, or admins). The route also
+  checks the hidden gate.
+- **Which files:** only files a module of that course lists are served, under plain names only.
+- **Skipping ahead:** Range requests are supported, so viewers can seek.
+- **Settings:** the `BUNNY_*` settings are gone.
+- **Later:** a video service can be added if traffic or video length outgrows the hosting plan.

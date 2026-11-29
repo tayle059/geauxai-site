@@ -1,16 +1,19 @@
-import { signedEmbedUrl, VIDEO_URL_TTL_SECONDS } from '@/lib/learn/video';
+import { videoPath } from '@/lib/learn/video';
 
-/** A module's introduction video: a Bunny Stream embed with a signed URL that expires in 4 hours. */
-export default function ModuleVideo({ videoId, moduleTitle }: { videoId: string; moduleTitle: string }) {
-  const expires = Math.floor(Date.now() / 1000) + VIDEO_URL_TTL_SECONDS;
+/**
+ * A module's introduction video, played straight from the academy. The video address only answers
+ * students who can open the course, so the file is as private as the lesson around it.
+ */
+export default function ModuleVideo({ courseSlug, file, moduleTitle }: { courseSlug: string; file: string; moduleTitle: string }) {
   return (
     <div className="video-frame">
-      <iframe
-        src={signedEmbedUrl(videoId, expires)}
-        title={`Module introduction: ${moduleTitle}`}
-        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
-        allowFullScreen
-        loading="lazy"
+      <video
+        src={videoPath(courseSlug, file)}
+        controls
+        playsInline
+        preload="metadata"
+        controlsList="nodownload"
+        aria-label={`Module introduction: ${moduleTitle}`}
       />
     </div>
   );

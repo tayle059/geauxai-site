@@ -19,8 +19,6 @@ const schema = z
     MAIL_FROM: z.string().min(1).default('Geaux AI <contact@geauxai.tech>'),
     STRIPE_SECRET_KEY: required,
     STRIPE_WEBHOOK_SECRET: required,
-    BUNNY_LIBRARY_ID: required,
-    BUNNY_TOKEN_KEY: required,
     ADMIN_EMAILS: required,
     // The header Better Auth reads the client IP from, for rate limiting (default x-forwarded-for).
     AUTH_IP_HEADER: z.string().optional(),

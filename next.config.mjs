@@ -16,6 +16,11 @@ const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  // Module videos are read from private-videos/ at run time; copy them into the standalone build so the
+  // video route finds them wherever the server starts.
+  outputFileTracingIncludes: {
+    '/learn/[course]/video/[file]': ['./private-videos/**/*'],
+  },
   async rewrites() {
     return {
       beforeFiles: [

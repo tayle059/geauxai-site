@@ -43,7 +43,7 @@ export default async function PrivacyPage() {
               receipts and payment status.
             </li>
             <li>
-              <strong>Course videos.</strong> Videos are delivered by Bunny Stream.
+              <strong>Course videos.</strong> Videos play from this website, only for students who can open the course.
             </li>
             <li>
               <strong>Basic server logs.</strong> Our hosting provider (Hostinger) keeps standard technical logs, such as IP
@@ -73,8 +73,7 @@ export default async function PrivacyPage() {
           </ul>
           <p>
             We don’t sell or rent your information, and we don’t add you to a mailing list without asking. We share it only
-            with the services that run the academy (Hostinger for hosting and email, Stripe for payments and Bunny Stream for
-            course video), or when the law requires it.
+            with the services that run the academy (Hostinger for hosting and email, Stripe for payments), or when the law requires it.
           </p>
 
           <h2>How long we keep it</h2>

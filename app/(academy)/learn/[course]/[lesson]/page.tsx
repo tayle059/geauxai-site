@@ -48,7 +48,7 @@ export default async function LessonPage({ params }: { params: Promise<{ course:
             </p>
           </header>
 
-          {isFirstInModule && module.videoId && <ModuleVideo videoId={module.videoId} moduleTitle={module.title} />}
+          {isFirstInModule && module.video && <ModuleVideo courseSlug={course.slug} file={module.video} moduleTitle={module.title} />}
 
           <div className="prose">
             <Content />

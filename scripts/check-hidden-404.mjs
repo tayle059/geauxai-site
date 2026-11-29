@@ -30,6 +30,7 @@ const ACADEMY = [
   ['GET', '/learn'],
   ['GET', '/learn/ai-basics-sample'],
   ['GET', '/learn/ai-basics-sample/exam'],
+  ['GET', '/learn/ai-basics-sample/video/intro.mp4'],
   ['GET', '/account'],
   ['GET', '/account/sign-in'],
   ['GET', '/account/admin'],

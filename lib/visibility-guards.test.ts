@@ -32,8 +32,6 @@ function stubEnv(learnPublic: string, learnLaunched = 'false') {
     BETTER_AUTH_URL: 'http://localhost:3000',
     STRIPE_SECRET_KEY: 'sk_test_x',
     STRIPE_WEBHOOK_SECRET: 'whsec_x',
-    BUNNY_LIBRARY_ID: '1',
-    BUNNY_TOKEN_KEY: 'k',
     ADMIN_EMAILS: 'owner@geauxai.tech',
     PREVIEW_KEY: 'preview-key-123',
     LEARN_PUBLIC: learnPublic,
